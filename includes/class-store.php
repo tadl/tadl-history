@@ -284,7 +284,7 @@ final class Store {
 			'event_id', 'retention_days', 'ip_mode', 'disabled_event_count',
 			'post_id', 'post_type', 'previous_status', 'status', 'changed_fields',
 			'user_id', 'role', 'plugin', 'network', 'theme', 'previous_theme',
-			'version', 'taxonomy', 'term_id', 'comment_id', 'setting',
+			'version', 'previous_version', 'taxonomy', 'term_id', 'comment_id', 'setting',
 			'legacy_id', 'legacy_logger', 'legacy_level', 'legacy_message_key', 'attempted_username',
 		];
 		$result = [];

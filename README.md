@@ -19,6 +19,7 @@ Run the integration check against a disposable WordPress installation with an ad
 ```sh
 WP_HISTORY_RUN_INTEGRATION=1 php tests/integration.php /path/to/disposable/wordpress
 WP_HISTORY_RUN_INTEGRATION=1 php tests/insights.php /path/to/disposable/wordpress
+WP_HISTORY_RUN_INTEGRATION=1 php tests/discovery.php /path/to/disposable/wordpress
 ```
 
 Run the import check in an empty disposable fixture without Simple History tables or an external object cache.

@@ -20,6 +20,7 @@ const VERSION = '0.3.0';
 
 require_once __DIR__ . '/includes/class-store.php';
 require_once __DIR__ . '/includes/class-capture.php';
+require_once __DIR__ . '/includes/class-update-discovery.php';
 require_once __DIR__ . '/includes/class-importer.php';
 require_once __DIR__ . '/includes/class-widget.php';
 require_once __DIR__ . '/includes/class-insights-data.php';
@@ -34,6 +35,7 @@ add_action( Store::PURGE_CONTINUATION, [ Store::class, 'purge' ] );
 add_action( 'plugins_loaded', static function (): void {
 	Store::upgrade();
 	Capture::register();
+	UpdateDiscovery::register();
 	if ( is_admin() ) {
 		Admin::register();
 	}

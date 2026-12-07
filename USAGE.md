@@ -40,6 +40,8 @@ Open **WP History → Settings**.
 - **IP address recording** defaults to **Off**. **Masked** retains the IPv4 /24 or IPv6 /48 network prefix. **Full address** stores the available address. This applies to future entries and missing source addresses filled during an explicit import refresh. WordPress reads the server’s remote address, which may be a proxy address, and WP History ignores client-supplied forwarding headers.
 - **Recorded event types** lets you turn individual event messages on or off for future activity. Changes to WP History settings and pin status are recorded.
 
+Update availability and installation are separate event types. WP History records newly advertised plugin, theme, and WordPress versions from WordPress’s regular update checks. The checkboxes cover the event types WP History implements. Plugin-specific activity requires a corresponding WordPress hook or a dedicated integration.
+
 ## Send event metadata to your logging system
 
 An operator can enable optional local syslog output in `wp-config.php` by adding this before WordPress loads.

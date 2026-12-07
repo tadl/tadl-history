@@ -17,6 +17,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 final class Capture {
+	private static array $menus_saved = array();
+
 	public static function register(): void {
 		add_action( 'wp_after_insert_post', array( self::class, 'after_insert_post' ), 10, 4 );
 		add_action( 'deleted_post', array( self::class, 'post_deleted' ), 10, 2 );
@@ -31,6 +33,9 @@ final class Capture {
 		add_action( 'deleted_user', array( self::class, 'user_event' ) );
 		add_action( 'add_user_role', array( self::class, 'role_changed' ), 10, 2 );
 		add_action( 'remove_user_role', array( self::class, 'role_changed' ), 10, 2 );
+		add_action( 'after_password_reset', array( self::class, 'password_reset' ) );
+		add_action( 'wp_create_application_password', array( self::class, 'application_password_changed' ) );
+		add_action( 'wp_delete_application_password', array( self::class, 'application_password_changed' ) );
 
 		add_action( 'activated_plugin', array( self::class, 'plugin_activation' ), 10, 2 );
 		add_action( 'deactivated_plugin', array( self::class, 'plugin_activation' ), 10, 2 );
@@ -39,6 +44,10 @@ final class Capture {
 		add_action( 'switch_theme', array( self::class, 'theme_switched' ), 10, 3 );
 		add_filter( 'upgrader_install_package_result', array( self::class, 'extension_installed' ), PHP_INT_MAX, 2 );
 		add_action( '_core_updated_successfully', array( self::class, 'core_updated' ) );
+		foreach ( array( 'auto_update_plugins', 'auto_update_themes' ) as $option ) {
+			add_action( 'add_site_option_' . $option, array( self::class, 'extension_auto_updates_changed' ), 10, 2 );
+			add_action( 'update_site_option_' . $option, array( self::class, 'extension_auto_updates_changed' ), 10, 3 );
+		}
 
 		add_action( 'created_term', array( self::class, 'term_event' ), 10, 3 );
 		add_action( 'edited_term', array( self::class, 'term_event' ), 10, 3 );
@@ -47,6 +56,10 @@ final class Capture {
 		add_action( 'edit_comment', array( self::class, 'comment_edited' ) );
 		add_action( 'deleted_comment', array( self::class, 'comment_event' ), 10, 2 );
 		add_action( 'transition_comment_status', array( self::class, 'comment_status_changed' ), 10, 3 );
+		add_action( 'wp_create_nav_menu', array( self::class, 'menu_changed' ) );
+		add_action( 'wp_update_nav_menu', array( self::class, 'menu_changed' ) );
+		add_action( 'wp_update_nav_menu_item', array( self::class, 'menu_changed' ) );
+		add_action( 'wp_delete_nav_menu', array( self::class, 'menu_changed' ) );
 		add_action( 'updated_option', array( self::class, 'option_changed' ) );
 		add_action( 'added_option', array( self::class, 'option_changed' ) );
 		add_action( 'deleted_option', array( self::class, 'option_changed' ) );
@@ -70,15 +83,20 @@ final class Capture {
 			'user_updated'           => array( 'label' => __( 'User profile saved', 'wp-history' ), 'level' => 'info' ),
 			'user_deleted'           => array( 'label' => __( 'User deleted', 'wp-history' ), 'level' => 'warning' ),
 			'user_role_changed'      => array( 'label' => __( 'User role changed', 'wp-history' ), 'level' => 'warning' ),
+			'user_password_reset'    => array( 'label' => __( 'Password reset', 'wp-history' ), 'level' => 'notice' ),
+			'user_application_password_created' => array( 'label' => __( 'Application password created', 'wp-history' ), 'level' => 'notice' ),
+			'user_application_password_revoked' => array( 'label' => __( 'Application password revoked', 'wp-history' ), 'level' => 'notice' ),
 			'plugin_activated'       => array( 'label' => __( 'Plugin activated', 'wp-history' ), 'level' => 'notice' ),
 			'plugin_deactivated'     => array( 'label' => __( 'Plugin deactivated', 'wp-history' ), 'level' => 'notice' ),
 			'plugin_installed'       => array( 'label' => __( 'Plugin installed', 'wp-history' ), 'level' => 'notice' ),
 			'plugin_updated'         => array( 'label' => __( 'Plugin updated', 'wp-history' ), 'level' => 'notice' ),
 			'plugin_deleted'         => array( 'label' => __( 'Plugin deleted', 'wp-history' ), 'level' => 'warning' ),
+			'plugin_auto_update_changed' => array( 'label' => __( 'Plugin auto-update setting changed', 'wp-history' ), 'level' => 'notice' ),
 			'theme_switched'         => array( 'label' => __( 'Theme switched', 'wp-history' ), 'level' => 'notice' ),
 			'theme_installed'        => array( 'label' => __( 'Theme installed', 'wp-history' ), 'level' => 'notice' ),
 			'theme_updated'          => array( 'label' => __( 'Theme updated', 'wp-history' ), 'level' => 'notice' ),
 			'theme_deleted'          => array( 'label' => __( 'Theme deleted', 'wp-history' ), 'level' => 'warning' ),
+			'theme_auto_update_changed' => array( 'label' => __( 'Theme auto-update setting changed', 'wp-history' ), 'level' => 'notice' ),
 			'core_updated'           => array( 'label' => __( 'WordPress updated', 'wp-history' ), 'level' => 'notice' ),
 			'term_created'           => array( 'label' => __( 'Taxonomy term created', 'wp-history' ), 'level' => 'info' ),
 			'term_updated'           => array( 'label' => __( 'Taxonomy term edited', 'wp-history' ), 'level' => 'info' ),
@@ -87,8 +105,13 @@ final class Capture {
 			'comment_edited'         => array( 'label' => __( 'Comment edited', 'wp-history' ), 'level' => 'info' ),
 			'comment_status_changed' => array( 'label' => __( 'Comment status changed', 'wp-history' ), 'level' => 'notice' ),
 			'comment_deleted'       => array( 'label' => __( 'Comment deleted', 'wp-history' ), 'level' => 'notice' ),
+			'menu_created'          => array( 'label' => __( 'Classic navigation menu created', 'wp-history' ), 'level' => 'notice' ),
+			'menu_saved'            => array( 'label' => __( 'Classic navigation menu saved', 'wp-history' ), 'level' => 'info' ),
+			'menu_deleted'          => array( 'label' => __( 'Classic navigation menu deleted', 'wp-history' ), 'level' => 'notice' ),
+			'widget_layout_changed' => array( 'label' => __( 'Widget layout changed', 'wp-history' ), 'level' => 'info' ),
+			'widget_settings_changed' => array( 'label' => __( 'Widget settings changed', 'wp-history' ), 'level' => 'info' ),
 			'setting_changed'        => array( 'label' => __( 'WordPress setting changed', 'wp-history' ), 'level' => 'notice' ),
-		);
+		) + UpdateDiscovery::definitions();
 	}
 
 	public static function after_insert_post( int $post_id, WP_Post $post, bool $update, ?WP_Post $before ): void {
@@ -233,6 +256,19 @@ final class Capture {
 		Store::record( 'user_role_changed', sprintf( $message, $role, $user_id ), array( 'user_id' => $user_id, 'role' => $role ) );
 	}
 
+	public static function password_reset( WP_User $user ): void {
+		/* translators: %d: User account ID. */
+		$message = sprintf( __( 'Reset the password for user #%d.', 'wp-history' ), $user->ID );
+		Store::record( 'user_password_reset', $message, array( 'user_id' => $user->ID ) );
+	}
+
+	public static function application_password_changed( int $user_id ): void {
+		$created = 'wp_create_application_password' === current_filter();
+		/* translators: %d: User account ID. */
+		$message = $created ? __( 'Created an application password for user #%d.', 'wp-history' ) : __( 'Revoked an application password for user #%d.', 'wp-history' );
+		Store::record( $created ? 'user_application_password_created' : 'user_application_password_revoked', sprintf( $message, $user_id ), array( 'user_id' => $user_id ) );
+	}
+
 	public static function plugin_activation( string $plugin, bool $network ): void {
 		$activate = 'activated_plugin' === current_filter();
 		/* translators: %s: plugin basename. */
@@ -296,6 +332,63 @@ final class Capture {
 	public static function core_updated( string $version ): void {
 		/* translators: %s: WordPress version. */
 		Store::record( 'core_updated', sprintf( __( 'Updated WordPress to %s.', 'wp-history' ), $version ), array( 'version' => $version ) );
+	}
+
+	public static function extension_auto_updates_changed( string $option, $value, $old_value = array() ): void {
+		$plugin = 'auto_update_plugins' === $option;
+		$before = array_filter( (array) $old_value, 'is_string' );
+		$after = array_filter( (array) $value, 'is_string' );
+		foreach ( array_unique( array_diff( $after, $before ) ) as $extension ) {
+			self::extension_auto_update_event( $plugin, $extension, true );
+		}
+		foreach ( array_unique( array_diff( $before, $after ) ) as $extension ) {
+			self::extension_auto_update_event( $plugin, $extension, false );
+		}
+	}
+
+	private static function extension_auto_update_event( bool $plugin, string $extension, bool $enabled ): void {
+		if ( ! preg_match( '#\A[a-zA-Z0-9_.-]+(?:/[a-zA-Z0-9_.-]+)*\z#', $extension ) || validate_file( $extension ) !== 0 || ( $plugin && ! str_ends_with( $extension, '.php' ) ) ) {
+			return;
+		}
+
+		if ( $plugin ) {
+			/* translators: %s: Plugin basename. */
+			$message = $enabled ? __( 'Enabled automatic updates for plugin %s.', 'wp-history' ) : __( 'Disabled automatic updates for plugin %s.', 'wp-history' );
+		} else {
+			/* translators: %s: Theme slug. */
+			$message = $enabled ? __( 'Enabled automatic updates for theme %s.', 'wp-history' ) : __( 'Disabled automatic updates for theme %s.', 'wp-history' );
+		}
+
+		Store::record(
+			$plugin ? 'plugin_auto_update_changed' : 'theme_auto_update_changed',
+			sprintf( $message, $extension ),
+			array( ( $plugin ? 'plugin' : 'theme' ) => $extension, 'status' => $enabled ? 'enabled' : 'disabled' )
+		);
+	}
+
+	public static function menu_changed( int $menu_id ): void {
+		if ( $menu_id < 1 ) {
+			return;
+		}
+
+		$details = array( 'term_id' => $menu_id, 'taxonomy' => 'nav_menu' );
+		switch ( current_filter() ) {
+			case 'wp_create_nav_menu':
+				/* translators: %d: Classic navigation menu ID. */
+				Store::record( 'menu_created', sprintf( __( 'Created classic navigation menu #%d.', 'wp-history' ), $menu_id ), $details );
+				break;
+			case 'wp_delete_nav_menu':
+				/* translators: %d: Classic navigation menu ID. */
+				Store::record( 'menu_deleted', sprintf( __( 'Deleted classic navigation menu #%d.', 'wp-history' ), $menu_id ), $details );
+				break;
+			default:
+				// The menu editor calls the update hooks for the menu and each of its items.
+				if ( ! isset( self::$menus_saved[ $menu_id ] ) ) {
+					self::$menus_saved[ $menu_id ] = true;
+					/* translators: %d: Classic navigation menu ID. */
+					Store::record( 'menu_saved', sprintf( __( 'Saved classic navigation menu #%d.', 'wp-history' ), $menu_id ), $details );
+				}
+		}
 	}
 
 	public static function term_event( int $term_id, int $term_taxonomy_id, string $taxonomy ): void {
@@ -366,6 +459,20 @@ final class Capture {
 	}
 
 	public static function option_changed( string $option ): void {
+		if ( 'sidebars_widgets' === $option && current_user_can( 'edit_theme_options' ) ) {
+			Store::record( 'widget_layout_changed', __( 'Changed the widget layout.', 'wp-history' ) );
+			return;
+		}
+		if ( str_starts_with( $option, 'widget_' ) && current_user_can( 'edit_theme_options' ) ) {
+			global $wp_widget_factory;
+			foreach ( $wp_widget_factory->widgets ?? array() as $widget ) {
+				if ( $option === $widget->option_name ) {
+					Store::record( 'widget_settings_changed', __( 'Changed widget settings.', 'wp-history' ), array( 'setting' => $option ) );
+					return;
+				}
+			}
+		}
+
 		// WordPress options can contain service credentials and arbitrary plugin data.
 		// These labels cover a fixed set of core settings, and no option value is read.
 		$label = match ( $option ) {
@@ -380,6 +487,8 @@ final class Capture {
 			'WPLANG'                    => __( 'Site Language', 'wp-history' ),
 			'users_can_register'        => __( 'Membership', 'wp-history' ),
 			'default_role'              => __( 'New User Default Role', 'wp-history' ),
+			'admin_email'               => __( 'Administration Email Address', 'wp-history' ),
+			'auto_update_core_major'    => __( 'Major WordPress Auto-Updates', 'wp-history' ),
 			'show_on_front'             => __( 'Homepage Display', 'wp-history' ),
 			'page_on_front'             => __( 'Homepage', 'wp-history' ),
 			'page_for_posts'            => __( 'Posts Page', 'wp-history' ),
@@ -391,8 +500,14 @@ final class Capture {
 			'default_comment_status'    => __( 'Default Comment Status', 'wp-history' ),
 			'default_ping_status'       => __( 'Default Ping Status', 'wp-history' ),
 			'comment_registration'      => __( 'Comment Registration', 'wp-history' ),
+			'require_name_email'        => __( 'Comment Author Name and Email Requirement', 'wp-history' ),
 			'comment_moderation'        => __( 'Comment Moderation', 'wp-history' ),
 			'comment_previously_approved' => __( 'Previously Approved Commenters', 'wp-history' ),
+			'comment_max_links'         => __( 'Comment Link Threshold', 'wp-history' ),
+			'moderation_keys'           => __( 'Comment Moderation Keys', 'wp-history' ),
+			'disallowed_keys'           => __( 'Disallowed Comment Keys', 'wp-history' ),
+			'close_comments_for_old_posts' => __( 'Automatic Closing of Comments', 'wp-history' ),
+			'close_comments_days_old'   => __( 'Days Before Closing Comments', 'wp-history' ),
 			default => null,
 		};
 		if ( $label !== null ) {

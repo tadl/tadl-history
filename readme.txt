@@ -19,6 +19,8 @@ For setup and instructions, visit https://wordpress.tools.tadl.org/plugins/wp-hi
 = 0.3.0 =
 * Added Insights with 7-, 30-, and 90-day views of activity, warning counts, event categories, peak times, and active accounts.
 * Linked daily activity and active accounts to matching events in the full log.
+* Logged newly discovered plugin, theme, and WordPress core updates separately from completed installations.
+* Added native audit events for password resets, application password lifecycle, auto-update settings, classic navigation menus, and widgets.
 
 = 0.2.1 =
 * Preserved usernames on supported imported failed-login events and recognized masked Simple History IPv4 addresses.

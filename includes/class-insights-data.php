@@ -30,7 +30,7 @@ final class InsightsData {
 			'loggers' => [ 'SimpleUserLogger', 'SimpleRoleCapabilityLogger', 'PluginTwoFactorLogger', 'PluginUserSwitchingLogger' ],
 		],
 		'site' => [
-			'prefixes' => [ 'theme_', 'core_', 'setting_' ],
+			'prefixes' => [ 'theme_', 'core_', 'setting_', 'menu_', 'widget_' ],
 			'events' => [ 'history_settings' ],
 			'loggers' => [ 'SimpleOptionsLogger', 'SimpleThemeLogger', 'SimpleCoreUpdatesLogger', 'SimpleMenuLogger', 'SiteEditorLogger', 'SiteHealthLogger', 'CoreFilesLogger' ],
 		],

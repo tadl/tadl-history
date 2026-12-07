@@ -536,6 +536,7 @@ final class Admin {
 			'theme' => __( 'Theme', 'wp-history' ),
 			'previous_theme' => __( 'Previous theme', 'wp-history' ),
 			'version' => __( 'Version', 'wp-history' ),
+			'previous_version' => __( 'Previously installed version', 'wp-history' ),
 			'term_id' => __( 'Term ID', 'wp-history' ),
 			'taxonomy' => __( 'Taxonomy', 'wp-history' ),
 			'comment_id' => __( 'Comment ID', 'wp-history' ),
