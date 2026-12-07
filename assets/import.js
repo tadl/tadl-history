@@ -1,14 +1,14 @@
 ( function () {
 	'use strict';
 
-	const form = document.getElementById( 'wp-history-import-form' );
+	const form = document.querySelector( '.wp-history-import form[data-result]' );
 	if ( ! form || ! window.fetch ) {
 		return;
 	}
 
 	const button = form.querySelector( 'button[type="submit"]' );
-	const status = document.getElementById( 'wp-history-import-status' );
-	const result = document.getElementById( 'wp-history-import-result' );
+	const status = document.getElementById( form.getAttribute( 'aria-describedby' ) );
+	const result = document.getElementById( form.dataset.result );
 
 	form.addEventListener( 'submit', async function ( event ) {
 		event.preventDefault();

@@ -11,6 +11,7 @@ final class Admin {
 	private const SETTINGS_PAGE = 'wp-history-settings';
 	private const IMPORT_PAGE = 'wp-history-import';
 	private const IMPORT_ACTION = 'wp_history_import';
+	private const REFRESH_ACTION = 'wp_history_refresh_import';
 	private const PER_PAGE = 30;
 	private static array $screens = array();
 
@@ -23,6 +24,8 @@ final class Admin {
 		add_action( 'admin_post_wp_history_pin', array( self::class, 'update_pin' ) );
 		add_action( 'admin_post_' . self::IMPORT_ACTION, array( self::class, 'import_batch' ) );
 		add_action( 'wp_ajax_' . self::IMPORT_ACTION, array( self::class, 'ajax_import_batch' ) );
+		add_action( 'admin_post_' . self::REFRESH_ACTION, array( self::class, 'import_batch' ) );
+		add_action( 'wp_ajax_' . self::REFRESH_ACTION, array( self::class, 'ajax_import_batch' ) );
 	}
 
 	public static function menu(): void {
@@ -135,13 +138,15 @@ final class Admin {
 	public static function import_screen(): void {
 		self::require_access();
 		$status = Importer::status();
-		if ( self::input( wp_unslash( $_GET ), 'wp_history_notice' ) === 'import_error' && $status['state'] !== 'complete' ) {
+		$notice = self::input( wp_unslash( $_GET ), 'wp_history_notice' );
+		if ( $notice === 'import_error' && $status['state'] !== 'complete' ) {
 			$status['state'] = 'error';
 		}
 		$state = $status['state'];
 		$can_import = in_array( $state, array( 'ready', 'running', 'error' ), true );
 		$oldest = isset( $status['oldest_at'] ) ? strtotime( $status['oldest_at'] . ' UTC' ) : false;
-		$retention = Store::settings()['retention_days'];
+		$settings = Store::settings();
+		$retention = $settings['retention_days'];
 		?>
 		<div class="wrap wp-history-admin">
 			<h1><?php esc_html_e( 'Import Simple History', 'wp-history' ); ?></h1>
@@ -164,33 +169,79 @@ final class Admin {
 					<?php endif; ?>
 					<p>
 						<?php esc_html_e( 'Deactivate Simple History before starting the import so the source log stops changing. Leave it installed until you have checked the imported events.', 'wp-history' ); ?>
+						<?php if ( $settings['ip_mode'] === 'off' ) : ?>
+							<?php esc_html_e( 'IP recording is Off. Select Masked or Full address to copy available IP addresses.', 'wp-history' ); ?>
+						<?php endif; ?>
 						<a href="<?php echo esc_url( self::url( array(), self::SETTINGS_PAGE ) ); ?>"><?php esc_html_e( 'Check retention and IP settings', 'wp-history' ); ?></a>
 					</p>
 				<?php endif; ?>
 				<p id="wp-history-import-status" role="status"><?php echo esc_html( self::import_message( $status ) ); ?></p>
 				<?php if ( $can_import ) : ?>
-					<form
-						id="wp-history-import-form"
-						method="post"
-						action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>"
-						data-ajax-url="<?php echo esc_url( admin_url( 'admin-ajax.php' ) ); ?>"
-						data-running="<?php esc_attr_e( 'Importing…', 'wp-history' ); ?>"
-						data-resume="<?php esc_attr_e( 'Resume import', 'wp-history' ); ?>"
-						data-error="<?php esc_attr_e( 'The import paused. Resume to continue from the last saved event.', 'wp-history' ); ?>"
-						aria-describedby="wp-history-import-status"
-					>
-						<input type="hidden" name="action" value="<?php echo esc_attr( self::IMPORT_ACTION ); ?>">
-						<?php wp_nonce_field( self::IMPORT_ACTION, '_wpnonce', false ); ?>
-						<button type="submit" class="button button-primary">
-							<?php echo $state === 'ready' ? esc_html__( 'Start import', 'wp-history' ) : esc_html__( 'Resume import', 'wp-history' ); ?>
-						</button>
-					</form>
+					<?php self::batch_form( self::IMPORT_ACTION, $state === 'ready' ); ?>
 				<?php endif; ?>
 				<a id="wp-history-import-result" class="button" href="<?php echo esc_url( self::url( array( 'event' => Store::IMPORT_EVENT ) ) ); ?>" <?php echo $state === 'complete' ? '' : 'hidden'; ?>>
 					<?php esc_html_e( 'View imported events', 'wp-history' ); ?>
 				</a>
 			</div>
+			<?php if ( $state === 'complete' ) : ?>
+				<?php self::refresh_panel( $notice ); ?>
+			<?php endif; ?>
 		</div>
+		<?php
+	}
+
+	private static function refresh_panel( string $notice ): void {
+		$status = Importer::refresh_status();
+		if ( $notice === 'refresh_error' && $status['state'] !== 'complete' ) {
+			$status['state'] = 'error';
+		}
+		$state = $status['state'];
+		?>
+		<div class="wp-history-panel wp-history-import">
+			<h2><?php esc_html_e( 'Login names and IP addresses', 'wp-history' ); ?></h2>
+			<p>
+				<?php esc_html_e( 'Restore available login names and fill missing addresses from the original Simple History records. The refresh applies your current IP address recording setting to missing addresses. Source addresses may already be masked.', 'wp-history' ); ?>
+				<?php if ( Store::settings()['ip_mode'] === 'off' ) : ?>
+					<?php esc_html_e( 'IP address recording is Off. To fill addresses, select Masked or Full address before refreshing.', 'wp-history' ); ?>
+				<?php endif; ?>
+				<a href="<?php echo esc_url( self::url( array(), self::SETTINGS_PAGE ) ); ?>"><?php esc_html_e( 'IP address settings', 'wp-history' ); ?></a>
+			</p>
+			<p id="wp-history-refresh-status" role="status"><?php echo esc_html( self::refresh_message( $status ) ); ?></p>
+			<?php if ( in_array( $state, array( 'ready', 'running', 'error' ), true ) ) : ?>
+				<?php self::batch_form( self::REFRESH_ACTION, $state === 'ready' ); ?>
+			<?php endif; ?>
+			<a id="wp-history-refresh-result" class="button" href="<?php echo esc_url( self::url( array( 'event' => Store::IMPORT_EVENT ) ) ); ?>" <?php echo $state === 'complete' ? '' : 'hidden'; ?>>
+				<?php esc_html_e( 'View refreshed events', 'wp-history' ); ?>
+			</a>
+		</div>
+		<?php
+	}
+
+	private static function batch_form( string $action, bool $ready ): void {
+		$refresh = $action === self::REFRESH_ACTION;
+		$id = $refresh ? 'wp-history-refresh' : 'wp-history-import';
+		$running = $refresh ? __( 'Refreshing…', 'wp-history' ) : __( 'Importing…', 'wp-history' );
+		$resume = $refresh ? __( 'Resume refresh', 'wp-history' ) : __( 'Resume import', 'wp-history' );
+		$start = $refresh ? __( 'Refresh imported details', 'wp-history' ) : __( 'Start import', 'wp-history' );
+		$error = $refresh
+			? __( 'The refresh paused. Resume to continue from the last checked event.', 'wp-history' )
+			: __( 'The import paused. Resume to continue from the last saved event.', 'wp-history' );
+		?>
+		<form
+			id="<?php echo esc_attr( $id . '-form' ); ?>"
+			method="post"
+			action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>"
+			data-ajax-url="<?php echo esc_url( admin_url( 'admin-ajax.php' ) ); ?>"
+			data-result="<?php echo esc_attr( $id . '-result' ); ?>"
+			data-running="<?php echo esc_attr( $running ); ?>"
+			data-resume="<?php echo esc_attr( $resume ); ?>"
+			data-error="<?php echo esc_attr( $error ); ?>"
+			aria-describedby="<?php echo esc_attr( $id . '-status' ); ?>"
+		>
+			<input type="hidden" name="action" value="<?php echo esc_attr( $action ); ?>">
+			<?php wp_nonce_field( $action, '_wpnonce', false ); ?>
+			<button type="submit" class="button button-primary"><?php echo esc_html( $ready ? $start : $resume ); ?></button>
+		</form>
 		<?php
 	}
 
@@ -244,22 +295,70 @@ final class Admin {
 		return $imported;
 	}
 
+	private static function refresh_message( array $status ): string {
+		if ( $status['state'] === 'unavailable' ) {
+			return __( 'No imported events can be refreshed. If Simple History was uninstalled, a pre-uninstall backup may contain the original details.', 'wp-history' );
+		}
+		if ( $status['state'] === 'ready' ) {
+			$total = $status['source_count'];
+			return sprintf(
+				/* translators: %s: Number of events available to check. */
+				_n( '%s imported event to check.', '%s imported events to check.', $total, 'wp-history' ),
+				number_format_i18n( $total )
+			);
+		}
+		if ( $status['state'] === 'error' ) {
+			return __( 'The refresh paused. Resume to continue from the last checked event.', 'wp-history' );
+		}
+
+		$count = $status['count'];
+		$checked = sprintf(
+			/* translators: %s: Number of events checked. */
+			_n( '%s event checked.', '%s events checked.', $count, 'wp-history' ),
+			number_format_i18n( $count )
+		);
+		if ( $status['state'] === 'running' ) {
+			if ( ! isset( $status['source_count'] ) ) {
+				return $checked;
+			}
+			return sprintf(
+				/* translators: 1: Number of checked events. 2: Total events to check. */
+				__( '%1$s of %2$s events checked.', 'wp-history' ),
+				number_format_i18n( $count ),
+				number_format_i18n( $status['source_count'] )
+			);
+		}
+
+		$message = __( 'Refresh complete.', 'wp-history' ) . ' ' . $checked;
+		$skipped = $status['skipped'] ?? 0;
+		if ( $skipped > 0 ) {
+			$message .= ' ' . sprintf(
+				/* translators: %s: Number of source events unavailable for refresh. */
+				_n( '%s matching source event unavailable.', '%s matching source events unavailable.', $skipped, 'wp-history' ),
+				number_format_i18n( $skipped )
+			);
+		}
+		return $message;
+	}
+
 	public static function import_batch(): void {
 		self::require_post();
-		check_admin_referer( self::IMPORT_ACTION );
-		$status = Importer::step();
-		$args = $status['state'] === 'error' ? array( 'wp_history_notice' => 'import_error' ) : array();
+		$refresh = current_action() === 'admin_post_' . self::REFRESH_ACTION;
+		check_admin_referer( $refresh ? self::REFRESH_ACTION : self::IMPORT_ACTION );
+		$status = $refresh ? Importer::refresh_step() : Importer::step();
+		$args = $status['state'] === 'error' ? array( 'wp_history_notice' => $refresh ? 'refresh_error' : 'import_error' ) : array();
 		wp_safe_redirect( self::url( $args, self::IMPORT_PAGE ) );
 		exit;
 	}
 
 	public static function ajax_import_batch(): void {
 		self::require_post();
-		check_ajax_referer( self::IMPORT_ACTION, '_wpnonce' );
-		$status = Importer::step();
+		$refresh = current_action() === 'wp_ajax_' . self::REFRESH_ACTION;
+		check_ajax_referer( $refresh ? self::REFRESH_ACTION : self::IMPORT_ACTION, '_wpnonce' );
+		$status = $refresh ? Importer::refresh_step() : Importer::step();
 		wp_send_json_success( array(
 			'state' => $status['state'],
-			'message' => self::import_message( $status ),
+			'message' => $refresh ? self::refresh_message( $status ) : self::import_message( $status ),
 		) );
 	}
 
@@ -436,6 +535,7 @@ final class Admin {
 			'legacy_logger' => __( 'Original logger', 'wp-history' ),
 			'legacy_level' => __( 'Original level', 'wp-history' ),
 			'legacy_message_key' => __( 'Original message key', 'wp-history' ),
+			'attempted_username' => __( 'Attempted username', 'wp-history' ),
 		);
 		?>
 		<details class="wp-history-details">

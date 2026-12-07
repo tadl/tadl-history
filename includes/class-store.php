@@ -203,6 +203,75 @@ final class Store {
 		);
 	}
 
+	public static function imported_count(): int|false {
+		global $wpdb;
+		$count = $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE legacy_id IS NOT NULL', self::table() ) );
+		return $count === null ? false : (int) $count;
+	}
+
+	public static function imported_ids_after( int $cursor, int $limit ): array|false {
+		global $wpdb;
+		$ids = $wpdb->get_col( $wpdb->prepare(
+			'SELECT legacy_id FROM %i WHERE legacy_id > %d ORDER BY legacy_id LIMIT %d',
+			self::table(),
+			$cursor,
+			$limit
+		) );
+		return $wpdb->last_error === '' ? array_map( 'intval', $ids ) : false;
+	}
+
+	public static function refresh_imported_event( array $event ): bool {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			return false;
+		}
+
+		global $wpdb;
+		$table = self::table();
+		$legacy_id = (int) $event['legacy_id'];
+		$date = $event['occurred_at'];
+		$source = $event['details'];
+		$suppressed = $wpdb->suppress_errors();
+		try {
+			$existing = $wpdb->get_row( $wpdb->prepare(
+				'SELECT details, ip_address FROM %i WHERE legacy_id = %d AND occurred_at = %s AND event = %s',
+				$table,
+				$legacy_id,
+				$date,
+				self::IMPORT_EVENT
+			), ARRAY_A );
+			if ( ! $existing ) {
+				return $wpdb->last_error === '';
+			}
+
+			$details = (array) json_decode( $existing['details'], true );
+			// A newly installed source may reuse IDs. Match the original date and metadata before updating a copy.
+			foreach ( [ 'legacy_logger', 'legacy_level', 'legacy_message_key' ] as $field ) {
+				if ( ( $details[ $field ] ?? '' ) !== ( $source[ $field ] ?? '' ) ) {
+					return true;
+				}
+			}
+			$updated = [];
+			if ( ( $details['legacy_logger'] ?? '' ) === 'SimpleUserLogger' && ( $details['attempted_username'] ?? '' ) === '' && ( $source['attempted_username'] ?? '' ) !== '' ) {
+				$details['attempted_username'] = $source['attempted_username'];
+				$updated['details'] = wp_json_encode( self::safe_details( $details ) );
+				$updated['message'] = self::text( $event['message'], 512 );
+			}
+			$ip = self::ip_address( $event['ip_address'], self::settings()['ip_mode'] );
+			if ( $existing['ip_address'] === '' && $ip !== '' ) {
+				$updated['ip_address'] = $ip;
+			}
+			if ( ! $updated ) {
+				return true;
+			}
+
+			// Match the prior values so concurrent refreshes cannot overwrite an already recovered field.
+			$keys = [ 'legacy_id' => $legacy_id, 'occurred_at' => $date, 'event' => self::IMPORT_EVENT ];
+			return $wpdb->update( $table, $updated, $keys + $existing, '%s', [ '%d', '%s', '%s', '%s', '%s' ] ) !== false;
+		} finally {
+			$wpdb->suppress_errors( $suppressed );
+		}
+	}
+
 	private static function text( string $value, int $limit ): string {
 		$value = sanitize_text_field( $value );
 		// Display names and content titles sometimes include an email address.
@@ -216,7 +285,7 @@ final class Store {
 			'post_id', 'post_type', 'previous_status', 'status', 'changed_fields',
 			'user_id', 'role', 'plugin', 'network', 'theme', 'previous_theme',
 			'version', 'taxonomy', 'term_id', 'comment_id', 'setting',
-			'legacy_id', 'legacy_logger', 'legacy_level', 'legacy_message_key',
+			'legacy_id', 'legacy_logger', 'legacy_level', 'legacy_message_key', 'attempted_username',
 		];
 		$result = [];
 		foreach ( $allowed as $key ) {

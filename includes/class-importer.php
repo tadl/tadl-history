@@ -6,7 +6,15 @@ defined( 'ABSPATH' ) || exit;
 
 final class Importer {
 	private const OPTION = 'wp_history_simple_history_import';
+	private const REFRESH_OPTION = 'wp_history_simple_history_refresh';
 	private const BATCH_SIZE = 150;
+	private const LOGIN_FIELDS = [
+		'user_unknown_login_failed' => 'failed_username',
+		'user_login_failed' => 'login',
+		'user_two_factor_login_failed' => 'login',
+		'user_application_password_unknown_login_failed' => 'failed_username',
+		'user_application_password_login_failed' => 'login',
+	];
 	private const MESSAGE_FIELDS = [
 		'post_id', 'post_type', 'post_title', 'old_post_title', 'comment_id', 'comment_post_type',
 		'comment_post_title', 'attachment_title', 'attachment_parent_title', 'attachment_parent_post_type',
@@ -17,6 +25,7 @@ final class Importer {
 	];
 	private const CONTEXT_FIELDS = [
 		'_user_id', '_user_login', '_user_display_name', '_server_remote_addr', '_message_key', '_sticky',
+		'failed_username', 'login',
 	];
 
 	public static function status(): array {
@@ -99,6 +108,122 @@ final class Importer {
 		return self::result( $failed ? 'error' : ( $next['complete'] ? 'complete' : 'running' ), $next );
 	}
 
+	public static function refresh_status(): array {
+		$checkpoint = self::refresh_checkpoint();
+		return self::result( $checkpoint['state'], $checkpoint['progress'] );
+	}
+
+	public static function refresh_step(): array {
+		$checkpoint = self::refresh_checkpoint();
+		$state = $checkpoint['state'];
+		$progress = $checkpoint['progress'];
+		if ( $state === 'ready' ) {
+			$previous = $checkpoint['previous'];
+			if ( $previous === null ) {
+				$progress = self::start( $progress, self::REFRESH_OPTION );
+				if ( $progress === false ) {
+					return self::result( 'error' );
+				}
+			} else {
+				$updated = self::save_progress( $previous, $progress, self::REFRESH_OPTION );
+				if ( $updated !== 1 ) {
+					return $updated === false ? self::result( 'error', $previous ) : self::refresh_status();
+				}
+			}
+		} elseif ( $state !== 'running' ) {
+			return self::result( $state, $progress );
+		}
+
+		if ( $progress['complete'] || $progress['ip_mode'] !== Store::settings()['ip_mode'] ) {
+			return self::refresh_status();
+		}
+
+		return self::refresh_batch( $progress );
+	}
+
+	private static function refresh_checkpoint(): array {
+		if ( ! self::can_import() ) {
+			return [ 'state' => 'unavailable', 'progress' => [] ];
+		}
+		$import = self::read_progress();
+		if ( $import === false ) {
+			return [ 'state' => 'error', 'progress' => [] ];
+		}
+		if ( empty( $import['complete'] ) ) {
+			return [ 'state' => 'unavailable', 'progress' => [] ];
+		}
+
+		$previous = self::read_progress( self::REFRESH_OPTION );
+		if ( $previous === false ) {
+			return [ 'state' => 'error', 'progress' => [] ];
+		}
+		$mode = Store::settings()['ip_mode'];
+		if ( ( $previous['ip_mode'] ?? null ) === $mode ) {
+			return [ 'state' => $previous['complete'] ? 'complete' : 'running', 'progress' => $previous ];
+		}
+
+		$source = self::source_info();
+		if ( empty( $source['source_count'] ) ) {
+			return [ 'state' => 'unavailable', 'progress' => [] ];
+		}
+		$count = Store::imported_count();
+		if ( $count === false || $count === 0 ) {
+			return [ 'state' => $count === false ? 'error' : 'unavailable', 'progress' => [] ];
+		}
+
+		return [ 'state' => 'ready', 'previous' => $previous, 'progress' => [
+			'last_id' => $import['last_id'],
+			'source_count' => $count,
+			'ip_mode' => $mode,
+			'cursor' => 0,
+			'count' => 0,
+			'skipped' => 0,
+			'complete' => false,
+		] ];
+	}
+
+	private static function refresh_batch( array $progress ): array {
+		$ids = Store::imported_ids_after( $progress['cursor'], self::BATCH_SIZE );
+		if ( $ids === false ) {
+			return self::result( 'error', $progress );
+		}
+		$ids = array_filter( $ids, static fn ( int $id ): bool => $id <= $progress['last_id'] );
+		$rows = $ids ? self::read_rows_by_id( $ids ) : [];
+		if ( $rows === false ) {
+			return self::result( 'error', $progress );
+		}
+		$contexts = $rows ? self::read_contexts( array_keys( $rows ) ) : [];
+		if ( $contexts === false ) {
+			return self::result( 'error', $progress );
+		}
+
+		$next = $progress;
+		$failed = false;
+		foreach ( $ids as $id ) {
+			if ( ! isset( $rows[ $id ] ) || ! self::valid_date( $rows[ $id ]['event_date'] ) ) {
+				++$next['skipped'];
+			} elseif ( Store::refresh_imported_event( self::event( $rows[ $id ], $contexts[ $id ] ?? [] ) ) ) {
+				++$next['count'];
+			} else {
+				$failed = true;
+				break;
+			}
+			$next['cursor'] = $id;
+		}
+		$next['complete'] = ! $failed && ( count( $ids ) < self::BATCH_SIZE || $next['cursor'] >= $next['last_id'] );
+		if ( $next !== $progress ) {
+			$saved = self::save_progress( $progress, $next, self::REFRESH_OPTION );
+			if ( $saved === false ) {
+				return self::result( 'error', $progress );
+			}
+			if ( $saved === 0 ) {
+				return self::refresh_status();
+			}
+		}
+
+		return self::result( $failed ? 'error' : ( $next['complete'] ? 'complete' : 'running' ), $next );
+	}
+
 	private static function can_import(): bool {
 		return current_user_can( 'manage_options' ) && ! ( is_multisite() && ms_is_switched() );
 	}
@@ -159,6 +284,21 @@ final class Importer {
 		}
 	}
 
+	private static function read_rows_by_id( array $ids ): array|false {
+		global $wpdb;
+		$placeholders = implode( ', ', array_fill( 0, count( $ids ), '%d' ) );
+		$suppress = $wpdb->suppress_errors();
+		try {
+			$rows = $wpdb->get_results( $wpdb->prepare(
+				"SELECT id, date AS event_date, logger, level, message, initiator FROM %i WHERE id IN ({$placeholders})",
+				[ self::events_table(), ...$ids ]
+			), ARRAY_A );
+			return $wpdb->last_error === '' ? array_column( $rows, null, 'id' ) : false;
+		} finally {
+			$wpdb->suppress_errors( $suppress );
+		}
+	}
+
 	private static function read_contexts( array $ids ): array|false {
 		global $wpdb;
 		$keys = array_merge( self::CONTEXT_FIELDS, self::MESSAGE_FIELDS );
@@ -207,20 +347,33 @@ final class Importer {
 		if ( isset( $context['post_type'] ) && preg_match( '/^[a-z0-9_-]{1,20}$/D', $context['post_type'] ) ) {
 			$details['post_type'] = $context['post_type'];
 		}
+		$login_field = $row['logger'] === 'SimpleUserLogger' ? ( self::LOGIN_FIELDS[ $details['legacy_message_key'] ?? '' ] ?? null ) : null;
+		$message_fields = [];
+		if ( $login_field !== null ) {
+			$decoded = html_entity_decode( $context[ $login_field ] ?? '', ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+			$username = wp_html_excerpt( sanitize_text_field( $decoded ), 191, '' );
+			// Remaining entities could be decoded later and bypass the stored text's email redaction.
+			if ( $username !== '' && $username === html_entity_decode( $username, ENT_QUOTES | ENT_HTML5, 'UTF-8' ) ) {
+				$details['attempted_username'] = $username;
+				$message_fields[ $login_field ] = $username;
+			}
+		}
+		// Simple History stores a masked IPv4 prefix with an x in the last octet.
+		$address = preg_replace( '/^([0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3})\.x$/iD', '$1.0', $context['_server_remote_addr'] ?? '' );
 
 		return [
 			'legacy_id' => $id,
 			'occurred_at' => $row['event_date'],
 			'actor_id' => $actor_id,
 			'actor_label' => self::actor_label( $actor_id, $initiator, $context ),
-			'message' => self::message( (string) $row['message'], $context, $id ),
+			'message' => self::message( (string) $row['message'], $context, $id, $message_fields ),
 			'level' => match ( $level ) {
 				'emergency', 'alert', 'critical', 'error', 'warning' => 'warning',
 				'notice' => 'notice',
 				default => 'info',
 			},
 			'details' => $details,
-			'ip_address' => $context['_server_remote_addr'] ?? '',
+			'ip_address' => $address,
 			'pinned' => isset( $context['_sticky'] ),
 		];
 	}
@@ -239,8 +392,8 @@ final class Importer {
 		};
 	}
 
-	private static function message( string $template, array $context, int $id ): string {
-		$values = array_intersect_key( $context, array_flip( self::MESSAGE_FIELDS ) );
+	private static function message( string $template, array $context, int $id, array $message_fields ): string {
+		$values = $message_fields + array_intersect_key( $context, array_flip( self::MESSAGE_FIELDS ) );
 		$message = preg_replace_callback( '/\{([a-zA-Z0-9_.-]+)\}/', static function ( array $field ) use ( $values ): string {
 			$value = $values[ $field[1] ] ?? '';
 			return $value === '' ? __( '[omitted]', 'wp-history' ) : $value;
@@ -260,11 +413,11 @@ final class Importer {
 		return (int) $parts[1] >= 1000 && checkdate( (int) $parts[2], (int) $parts[3], (int) $parts[1] );
 	}
 
-	private static function read_progress(): array|false|null {
+	private static function read_progress( string $option = self::OPTION ): array|false|null {
 		global $wpdb;
 		$suppress = $wpdb->suppress_errors();
 		try {
-			$stored = $wpdb->get_var( $wpdb->prepare( 'SELECT option_value FROM %i WHERE option_name = %s', $wpdb->options, self::OPTION ) );
+			$stored = $wpdb->get_var( $wpdb->prepare( 'SELECT option_value FROM %i WHERE option_name = %s', $wpdb->options, $option ) );
 			if ( $wpdb->last_error !== '' ) {
 				return false;
 			}
@@ -281,7 +434,7 @@ final class Importer {
 		return $progress;
 	}
 
-	private static function start( array $source ): array|false {
+	private static function start( array $source, string $option = self::OPTION ): array|false {
 		global $wpdb;
 		$progress = $source + [ 'cursor' => 0, 'count' => 0, 'skipped' => 0, 'complete' => false ];
 
@@ -289,7 +442,7 @@ final class Importer {
 		$suppress = $wpdb->suppress_errors();
 		try {
 			$created = $wpdb->insert( $wpdb->options, [
-				'option_name' => self::OPTION,
+				'option_name' => $option,
 				'option_value' => wp_json_encode( $progress ),
 				'autoload' => 'no',
 			], [ '%s', '%s', '%s' ] );
@@ -298,14 +451,14 @@ final class Importer {
 		}
 
 		if ( ! $created ) {
-			return self::read_progress() ?? false;
+			return self::read_progress( $option ) ?? false;
 		}
 		wp_cache_delete( 'notoptions', 'options' );
-		wp_cache_delete( self::OPTION, 'options' );
+		wp_cache_delete( $option, 'options' );
 		return $progress;
 	}
 
-	private static function save_progress( array $previous, array $next ): int|false {
+	private static function save_progress( array $previous, array $next, string $option = self::OPTION ): int|false {
 		global $wpdb;
 
 		// Compare and swap to keep a stale import request from rewinding progress.
@@ -316,14 +469,14 @@ final class Importer {
 				'UPDATE %i SET option_value = %s WHERE option_name = %s AND option_value = %s',
 				$wpdb->options,
 				wp_json_encode( $next ),
-				self::OPTION,
+				$option,
 				wp_json_encode( $previous )
 			) );
 		} finally {
 			$wpdb->suppress_errors( $suppress );
 		}
 		if ( $saved ) {
-			wp_cache_delete( self::OPTION, 'options' );
+			wp_cache_delete( $option, 'options' );
 		}
 		return $saved;
 	}

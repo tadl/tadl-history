@@ -18,6 +18,8 @@ On WordPress Multisite, activate the plugin individually on each site where an a
 
 The importer copies from the current site’s Simple History tables, preserving event dates, recorded actor IDs, pinned status, and readable messages with supported context. Details include the original event ID and available logger and severity. WP History applies its IP setting to the recorded source address and its retention policy to the original event dates. Historical imports are excluded from syslog forwarding. The source tables stay unchanged.
 
+For an existing import, choose **WP History → Import → Refresh imported details** while the original Simple History tables are available. This fills in supported failed-login usernames and any missing source IP addresses allowed by the current WP History setting. Email addresses are redacted in usernames. Simple History’s masked IP addresses remain masked. If the original tables have been removed, recovering omitted details requires a backup of those tables.
+
 ## Find and pin an event
 
 Search the message or actor’s display name. Filter by event type, level, user ID, date range, or pinned status. Click an actor in the log to filter by their user ID. Dates use the site’s configured time zone, and the **Through date** includes the whole day.
@@ -29,7 +31,7 @@ Use **Sort by** and **Order** to sort by date, event ID, or level. Pinned events
 Open **WP History → Settings**.
 
 - **Retention in days** starts at 365. Enter 1–3650 days or 0 for indefinite retention. WordPress Cron removes expired, unpinned events. A pinned event can remain past the configured age.
-- **IP address recording** defaults to **Off**. **Masked** retains the IPv4 /24 or IPv6 /48 network prefix. **Full address** stores the complete address. This applies to future entries. WordPress reads the server’s remote address, which may be a proxy address, and WP History ignores client-supplied forwarding headers.
+- **IP address recording** defaults to **Off**. **Masked** retains the IPv4 /24 or IPv6 /48 network prefix. **Full address** stores the available address. This applies to future entries and missing source addresses filled during an explicit import refresh. WordPress reads the server’s remote address, which may be a proxy address, and WP History ignores client-supplied forwarding headers.
 - **Recorded event types** lets you turn individual event messages on or off for future activity. Changes to WP History settings and pin status are recorded.
 
 ## Send event metadata to your logging system
