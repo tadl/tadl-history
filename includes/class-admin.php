@@ -8,33 +8,92 @@ final class Admin {
 
 	private const CAPABILITY = 'manage_options';
 	private const PAGE = 'wp-history';
+	private const SETTINGS_PAGE = 'wp-history-settings';
+	private const IMPORT_PAGE = 'wp-history-import';
+	private const IMPORT_ACTION = 'wp_history_import';
 	private const PER_PAGE = 30;
-	private static string $screen = '';
+	private static array $screens = array();
 
 	public static function register(): void {
 		add_action( 'admin_menu', array( self::class, 'menu' ) );
-		add_action( 'admin_enqueue_scripts', array( self::class, 'enqueue_styles' ) );
+		add_action( 'admin_init', array( self::class, 'redirect_dashboard_bookmark' ) );
+		add_action( 'admin_enqueue_scripts', array( self::class, 'enqueue_assets' ) );
 		add_action( 'wp_dashboard_setup', array( self::class, 'register_widget' ) );
 		add_action( 'admin_post_wp_history_settings', array( self::class, 'save_settings' ) );
 		add_action( 'admin_post_wp_history_pin', array( self::class, 'update_pin' ) );
+		add_action( 'admin_post_' . self::IMPORT_ACTION, array( self::class, 'import_batch' ) );
+		add_action( 'wp_ajax_' . self::IMPORT_ACTION, array( self::class, 'ajax_import_batch' ) );
 	}
 
 	public static function menu(): void {
-		self::$screen = add_dashboard_page(
+		self::$screens[ self::PAGE ] = add_menu_page(
 			__( 'WP History', 'wp-history' ),
 			__( 'WP History', 'wp-history' ),
 			self::CAPABILITY,
 			self::PAGE,
-			array( self::class, 'screen' )
-		) ?: '';
+			array( self::class, 'log_screen' ),
+			'dashicons-clipboard',
+			3
+		);
+		add_submenu_page(
+			self::PAGE,
+			__( 'WP History', 'wp-history' ),
+			__( 'Activity Log', 'wp-history' ),
+			self::CAPABILITY,
+			self::PAGE
+		);
+		self::$screens[ self::SETTINGS_PAGE ] = add_submenu_page(
+			self::PAGE,
+			__( 'WP History Settings', 'wp-history' ),
+			__( 'Settings', 'wp-history' ),
+			self::CAPABILITY,
+			self::SETTINGS_PAGE,
+			array( self::class, 'settings_screen' )
+		);
+		self::$screens[ self::IMPORT_PAGE ] = add_submenu_page(
+			self::PAGE,
+			__( 'Import Simple History', 'wp-history' ),
+			__( 'Import', 'wp-history' ),
+			self::CAPABILITY,
+			self::IMPORT_PAGE,
+			array( self::class, 'import_screen' )
+		);
 	}
 
-	public static function enqueue_styles( string $hook ): void {
-		if ( ! current_user_can( self::CAPABILITY ) || ! in_array( $hook, array( 'index.php', self::$screen ), true ) ) {
+	public static function redirect_dashboard_bookmark(): void {
+		global $pagenow;
+		if ( $pagenow !== 'index.php' || ! is_blog_admin() || ! current_user_can( self::CAPABILITY ) ) {
 			return;
 		}
 
-		wp_enqueue_style( 'wp-history-admin', plugin_dir_url( __DIR__ ) . 'assets/admin.css', array(), VERSION );
+		$request = wp_unslash( $_GET );
+		if ( self::input( $request, 'page' ) !== self::PAGE ) {
+			return;
+		}
+		if ( self::input( $request, 'tab' ) === 'settings' ) {
+			wp_safe_redirect( self::url( array(), self::SETTINGS_PAGE ) );
+		} else {
+			$filters = self::filters( $request, Store::definitions() );
+			wp_safe_redirect( self::url( self::filter_args( $filters, self::page_number( $request ) ) ) );
+		}
+		exit;
+	}
+
+	public static function enqueue_assets( string $hook ): void {
+		if ( ! current_user_can( self::CAPABILITY ) ) {
+			return;
+		}
+
+		$assets = plugin_dir_url( __DIR__ ) . 'assets/';
+		if ( in_array( $hook, self::$screens, true ) ) {
+			wp_enqueue_style( 'wp-history-admin', $assets . 'admin.css', array(), VERSION );
+		}
+		if ( $hook === 'index.php' ) {
+			wp_enqueue_style( 'wp-history-widget', $assets . 'widget.css', array(), VERSION );
+		}
+		if ( $hook === ( self::$screens[ self::IMPORT_PAGE ] ?? null ) ) {
+			wp_enqueue_script( 'wp-history-import', $assets . 'import.js', array(), VERSION, true );
+		}
 	}
 
 	public static function register_widget(): void {
@@ -47,54 +106,161 @@ final class Admin {
 		if ( ! current_user_can( self::CAPABILITY ) ) {
 			return;
 		}
-		$events = Store::recent( 7 );
-		if ( $events ) :
-			?>
-			<ul class="wp-history-widget-events" role="list">
-				<?php foreach ( $events as $event ) : ?>
-					<li>
-						<div><?php echo esc_html( $event['message'] ); ?></div>
-						<div class="wp-history-widget-meta">
-							<?php self::event_time( $event['occurred_at'], true ); ?>
-							<span><?php echo esc_html( self::actor_label( $event ) ); ?></span>
-							<?php if ( $event['pinned'] ) : ?>
-								<strong><?php esc_html_e( 'Pinned', 'wp-history' ); ?></strong>
-							<?php endif; ?>
-						</div>
-					</li>
-				<?php endforeach; ?>
-			</ul>
-		<?php else : ?>
-			<p><?php esc_html_e( 'No activity recorded yet.', 'wp-history' ); ?></p>
-		<?php endif; ?>
-		<p class="wp-history-widget-footer"><a href="<?php echo esc_url( self::url() ); ?>"><?php esc_html_e( 'View activity log', 'wp-history' ); ?></a></p>
-		<?php
+		Widget::render( self::url() );
 	}
 
-	public static function screen(): void {
-		if ( ! current_user_can( self::CAPABILITY ) ) {
-			wp_die( esc_html__( 'You do not have permission to view WP History.', 'wp-history' ), '', array( 'response' => 403 ) );
-		}
-
+	public static function log_screen(): void {
+		self::require_access();
 		$request = wp_unslash( $_GET );
-		$settings = self::input( $request, 'tab' ) === 'settings';
 		?>
 		<div class="wrap wp-history-admin">
 			<h1><?php esc_html_e( 'WP History', 'wp-history' ); ?></h1>
-			<nav class="nav-tab-wrapper" aria-label="<?php esc_attr_e( 'WP History pages', 'wp-history' ); ?>">
-				<a class="nav-tab<?php echo $settings ? '' : ' nav-tab-active'; ?>" <?php if ( ! $settings ) { echo 'aria-current="page"'; } ?> href="<?php echo esc_url( self::url() ); ?>"><?php esc_html_e( 'Activity log', 'wp-history' ); ?></a>
-				<a class="nav-tab<?php echo $settings ? ' nav-tab-active' : ''; ?>" <?php if ( $settings ) { echo 'aria-current="page"'; } ?> href="<?php echo esc_url( self::url( array( 'tab' => 'settings' ) ) ); ?>"><?php esc_html_e( 'Settings', 'wp-history' ); ?></a>
-			</nav>
 			<?php self::notice( self::input( $request, 'wp_history_notice' ) ); ?>
-			<?php
-			if ( $settings ) {
-				self::settings();
-			} else {
-				self::log( $request );
-			}
-			?>
+			<?php self::log( $request ); ?>
 		</div>
 		<?php
+	}
+
+	public static function settings_screen(): void {
+		self::require_access();
+		?>
+		<div class="wrap wp-history-admin">
+			<h1><?php esc_html_e( 'WP History Settings', 'wp-history' ); ?></h1>
+			<?php self::notice( self::input( wp_unslash( $_GET ), 'wp_history_notice' ) ); ?>
+			<?php self::settings(); ?>
+		</div>
+		<?php
+	}
+
+	public static function import_screen(): void {
+		self::require_access();
+		$status = Importer::status();
+		if ( self::input( wp_unslash( $_GET ), 'wp_history_notice' ) === 'import_error' && $status['state'] !== 'complete' ) {
+			$status['state'] = 'error';
+		}
+		$state = $status['state'];
+		$can_import = in_array( $state, array( 'ready', 'running', 'error' ), true );
+		$oldest = isset( $status['oldest_at'] ) ? strtotime( $status['oldest_at'] . ' UTC' ) : false;
+		$retention = Store::settings()['retention_days'];
+		?>
+		<div class="wrap wp-history-admin">
+			<h1><?php esc_html_e( 'Import Simple History', 'wp-history' ); ?></h1>
+			<div class="wp-history-panel wp-history-import">
+				<p><?php esc_html_e( 'Copy the Simple History events stored on this site. Imported events keep their original dates and follow WP History’s retention and IP address settings.', 'wp-history' ); ?></p>
+				<?php if ( $can_import ) : ?>
+					<?php if ( $oldest !== false ) : ?>
+						<p>
+							<?php
+							printf(
+								/* translators: %s: The date of the oldest available Simple History event. */
+								esc_html__( 'The oldest available event is from %s.', 'wp-history' ),
+								esc_html( wp_date( get_option( 'date_format' ), $oldest ) )
+							);
+							?>
+							<?php if ( $retention > 0 && $oldest < time() - $retention * DAY_IN_SECONDS ) : ?>
+								<?php esc_html_e( 'Some source events are older than your current retention window.', 'wp-history' ); ?>
+							<?php endif; ?>
+						</p>
+					<?php endif; ?>
+					<p>
+						<?php esc_html_e( 'Deactivate Simple History before starting the import so the source log stops changing. Leave it installed until you have checked the imported events.', 'wp-history' ); ?>
+						<a href="<?php echo esc_url( self::url( array(), self::SETTINGS_PAGE ) ); ?>"><?php esc_html_e( 'Check retention and IP settings', 'wp-history' ); ?></a>
+					</p>
+				<?php endif; ?>
+				<p id="wp-history-import-status" role="status"><?php echo esc_html( self::import_message( $status ) ); ?></p>
+				<?php if ( $can_import ) : ?>
+					<form
+						id="wp-history-import-form"
+						method="post"
+						action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>"
+						data-ajax-url="<?php echo esc_url( admin_url( 'admin-ajax.php' ) ); ?>"
+						data-running="<?php esc_attr_e( 'Importing…', 'wp-history' ); ?>"
+						data-resume="<?php esc_attr_e( 'Resume import', 'wp-history' ); ?>"
+						data-error="<?php esc_attr_e( 'The import paused. Resume to continue from the last saved event.', 'wp-history' ); ?>"
+						aria-describedby="wp-history-import-status"
+					>
+						<input type="hidden" name="action" value="<?php echo esc_attr( self::IMPORT_ACTION ); ?>">
+						<?php wp_nonce_field( self::IMPORT_ACTION, '_wpnonce', false ); ?>
+						<button type="submit" class="button button-primary">
+							<?php echo $state === 'ready' ? esc_html__( 'Start import', 'wp-history' ) : esc_html__( 'Resume import', 'wp-history' ); ?>
+						</button>
+					</form>
+				<?php endif; ?>
+				<a id="wp-history-import-result" class="button" href="<?php echo esc_url( self::url( array( 'event' => Store::IMPORT_EVENT ) ) ); ?>" <?php echo $state === 'complete' ? '' : 'hidden'; ?>>
+					<?php esc_html_e( 'View imported events', 'wp-history' ); ?>
+				</a>
+			</div>
+		</div>
+		<?php
+	}
+
+	private static function import_message( array $status ): string {
+		$source_count = $status['source_count'] ?? null;
+		$count = $status['count'];
+		$skipped = $status['skipped'] ?? 0;
+		$imported = sprintf(
+			/* translators: %s: Number of events imported. */
+			_n( '%s event imported.', '%s events imported.', $count, 'wp-history' ),
+			number_format_i18n( $count )
+		);
+
+		switch ( $status['state'] ) {
+			case 'unavailable':
+				return __( 'No Simple History events are available to import on this site.', 'wp-history' );
+			case 'ready':
+				if ( $source_count === null ) {
+					return '';
+				}
+				return sprintf(
+					/* translators: %s: Number of source events. */
+					_n( '%s event available to import.', '%s events available to import.', $source_count, 'wp-history' ),
+					number_format_i18n( $source_count )
+				);
+			case 'complete':
+				$imported = __( 'Import complete.', 'wp-history' ) . ' ' . $imported;
+				break;
+			case 'error':
+				$imported = __( 'The import paused. Resume to continue from the last saved event.', 'wp-history' ) . ' ' . $imported;
+				break;
+			case 'running':
+				if ( $source_count !== null ) {
+					$imported = sprintf(
+						/* translators: 1: Number of imported events. 2: Number of source events. */
+						__( '%1$s of %2$s events imported.', 'wp-history' ),
+						number_format_i18n( $count ),
+						number_format_i18n( $source_count )
+					);
+				}
+				break;
+		}
+
+		if ( $skipped > 0 ) {
+			$imported .= ' ' . sprintf(
+				/* translators: %s: Number of source events skipped. */
+				_n( '%s event skipped.', '%s events skipped.', $skipped, 'wp-history' ),
+				number_format_i18n( $skipped )
+			);
+		}
+		return $imported;
+	}
+
+	public static function import_batch(): void {
+		self::require_post();
+		check_admin_referer( self::IMPORT_ACTION );
+		$status = Importer::step();
+		$args = $status['state'] === 'error' ? array( 'wp_history_notice' => 'import_error' ) : array();
+		wp_safe_redirect( self::url( $args, self::IMPORT_PAGE ) );
+		exit;
+	}
+
+	public static function ajax_import_batch(): void {
+		self::require_post();
+		check_ajax_referer( self::IMPORT_ACTION, '_wpnonce' );
+		$status = Importer::step();
+		wp_send_json_success( array(
+			'state' => $status['state'],
+			'message' => self::import_message( $status ),
+		) );
 	}
 
 	private static function log( array $request ): void {
@@ -168,7 +334,7 @@ final class Admin {
 
 	private static function filter_form( array $filters, array $definitions, array $levels ): void {
 		?>
-		<form method="get" action="<?php echo esc_url( admin_url( 'index.php' ) ); ?>" class="wp-history-panel wp-history-filter" aria-label="<?php esc_attr_e( 'Filter activity', 'wp-history' ); ?>">
+		<form method="get" action="<?php echo esc_url( admin_url( 'admin.php' ) ); ?>" class="wp-history-panel wp-history-filter" aria-label="<?php esc_attr_e( 'Filter activity', 'wp-history' ); ?>">
 			<input type="hidden" name="page" value="<?php echo esc_attr( self::PAGE ); ?>">
 			<div class="wp-history-filter-fields">
 				<label class="wp-history-field">
@@ -266,6 +432,10 @@ final class Admin {
 			'retention_days' => __( 'Retention in days', 'wp-history' ),
 			'ip_mode' => __( 'IP address recording', 'wp-history' ),
 			'disabled_event_count' => __( 'Disabled event types', 'wp-history' ),
+			'legacy_id' => __( 'Simple History event ID', 'wp-history' ),
+			'legacy_logger' => __( 'Original logger', 'wp-history' ),
+			'legacy_level' => __( 'Original level', 'wp-history' ),
+			'legacy_message_key' => __( 'Original message key', 'wp-history' ),
 		);
 		?>
 		<details class="wp-history-details">
@@ -389,7 +559,7 @@ final class Admin {
 			);
 			$notice = $saved ? 'settings_saved' : 'settings_error';
 		}
-		wp_safe_redirect( self::url( array( 'tab' => 'settings', 'wp_history_notice' => $notice ) ) );
+		wp_safe_redirect( self::url( array( 'wp_history_notice' => $notice ), self::SETTINGS_PAGE ) );
 		exit;
 	}
 
@@ -410,11 +580,15 @@ final class Admin {
 	}
 
 	private static function require_post(): void {
-		if ( ! current_user_can( self::CAPABILITY ) ) {
-			wp_die( esc_html__( 'You do not have permission to change WP History.', 'wp-history' ), '', array( 'response' => 403 ) );
-		}
+		self::require_access();
 		if ( ( $_SERVER['REQUEST_METHOD'] ?? '' ) !== 'POST' ) {
 			wp_die( esc_html__( 'Submit this action from the WP History page.', 'wp-history' ), '', array( 'response' => 405 ) );
+		}
+	}
+
+	private static function require_access(): void {
+		if ( ! current_user_can( self::CAPABILITY ) ) {
+			wp_die( esc_html__( 'You do not have permission to access WP History.', 'wp-history' ), '', array( 'response' => 403 ) );
 		}
 	}
 
@@ -468,8 +642,8 @@ final class Admin {
 		return isset( $request[ $key ] ) && is_string( $request[ $key ] ) ? $request[ $key ] : '';
 	}
 
-	private static function url( array $args = array() ): string {
-		return add_query_arg( array( 'page' => self::PAGE ) + $args, admin_url( 'index.php' ) );
+	private static function url( array $args = array(), string $page = self::PAGE ): string {
+		return add_query_arg( array( 'page' => $page ) + urlencode_deep( $args ), admin_url( 'admin.php' ) );
 	}
 
 	private static function notice( string $key ): void {
@@ -493,7 +667,7 @@ final class Admin {
 		);
 	}
 
-	private static function actor_label( array $event ): string {
+	public static function actor_label( array $event ): string {
 		if ( $event['actor_label'] !== '' ) {
 			return $event['actor_label'];
 		}
@@ -504,16 +678,14 @@ final class Admin {
 		return __( 'No user', 'wp-history' );
 	}
 
-	private static function event_time( string $utc, bool $relative = false ): void {
+	private static function event_time( string $utc ): void {
 		$timestamp = strtotime( $utc . ' UTC' );
 		if ( $timestamp === false ) {
 			return;
 		}
 		$absolute = wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), $timestamp );
-		/* translators: %s: Elapsed time, such as "2 hours". */
-		$label = $relative ? sprintf( __( '%s ago', 'wp-history' ), human_time_diff( $timestamp ) ) : $absolute;
 		?>
-		<time datetime="<?php echo esc_attr( gmdate( DATE_W3C, $timestamp ) ); ?>" title="<?php echo esc_attr( $absolute ); ?>"><?php echo esc_html( $label ); ?></time>
+		<time datetime="<?php echo esc_attr( gmdate( DATE_W3C, $timestamp ) ); ?>"><?php echo esc_html( $absolute ); ?></time>
 		<?php
 	}
 }

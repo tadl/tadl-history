@@ -1,14 +1,22 @@
 # WP History
 
-WP History records WordPress activity and shows the latest seven events in an administrator’s dashboard widget.
+WP History records WordPress activity. Its administrator dashboard widget shows activity counts for today and the last seven days, six recent events, and a search that opens the full log.
 
 ## Install and switch over
 
 1. Download the ZIP from the [WP History catalog page](https://wordpress.tools.tadl.org/plugins/wp-history). In WordPress, go to **Plugins → Add New Plugin → Upload Plugin**, upload the ZIP, and activate it.
-2. Open **Dashboard** and look for **WP History**. If the widget is hidden, turn it on under **Screen Options**. Use **View activity log** or **Dashboard → WP History** to open the full log.
-3. If replacing Simple History, keep it active during a short overlap. Make a test edit and confirm it appears in the WP History widget and full log. Save any Simple History records your site needs through its export tools or an existing database backup, then deactivate Simple History. WP History begins collecting when activated and has no historical importer. [Simple History documentation](https://wordpress.org/plugins/simple-history/)
+2. Open **Dashboard** and look for **WP History**. If the widget is hidden, turn it on under **Screen Options**. Use **View full activity log** or **WP History → Activity Log** to open the full log.
 
 On WordPress Multisite, activate the plugin individually on each site where an activity log is needed.
+
+## Import existing Simple History events
+
+1. With WP History active, make a test edit and confirm it appears under **WP History → Activity Log**. Under **WP History → Settings**, set retention long enough to keep the oldest events you need. Choose how IP addresses should be recorded.
+2. Deactivate Simple History to stop new entries in its log. Keep its database tables available while you verify the migration.
+3. Open **WP History → Import** and choose **Start import**. Keep the tab open while it works. If interrupted, return to **Import** and choose **Resume import**. Each run uses a snapshot of the available Simple History events, and resuming the same import keeps a single copy per source event.
+4. Choose **View imported events** and check the dates, messages and actors you expect. Events recorded by both plugins during an overlap can appear twice, once from each log.
+
+The importer copies from the current site’s Simple History tables, preserving event dates, recorded actor IDs, pinned status, and readable messages with supported context. Details include the original event ID and available logger and severity. WP History applies its IP setting to the recorded source address and its retention policy to the original event dates. Historical imports are excluded from syslog forwarding. The source tables stay unchanged.
 
 ## Find and pin an event
 
@@ -18,7 +26,7 @@ Use **Sort by** and **Order** to sort by date, event ID, or level. Pinned events
 
 ## Configure retention and recording
 
-Open **Dashboard → WP History → Settings**.
+Open **WP History → Settings**.
 
 - **Retention in days** starts at 365. Enter 1–3650 days or 0 for indefinite retention. WordPress Cron removes expired, unpinned events. A pinned event can remain past the configured age.
 - **IP address recording** defaults to **Off**. **Masked** retains the IPv4 /24 or IPv6 /48 network prefix. **Full address** stores the complete address. This applies to future entries. WordPress reads the server’s remote address, which may be a proxy address, and WP History ignores client-supplied forwarding headers.

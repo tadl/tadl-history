@@ -1,31 +1,3 @@
-.wp-history-widget-events {
-	list-style: none;
-	margin: 0;
-}
-
-.wp-history-widget-events li {
-	margin: 0;
-	padding: 8px 0;
-	overflow-wrap: anywhere;
-}
-
-.wp-history-widget-events li + li {
-	border-top: 1px solid #dcdcde;
-}
-
-.wp-history-widget-meta {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 0 12px;
-	color: #50575e;
-	font-size: 12px;
-	margin-top: 2px;
-}
-
-.wp-history-widget-footer {
-	margin-bottom: 0;
-}
-
 .wp-history-panel {
 	background: #fff;
 	border: 1px solid #c3c4c7;
@@ -156,8 +128,17 @@
 	margin: 0;
 }
 
-.wp-history-settings {
+.wp-history-settings,
+.wp-history-import {
 	max-width: 56rem;
+}
+
+.wp-history-import p:first-child {
+	margin-top: 0;
+}
+
+.wp-history-import [hidden] {
+	display: none;
 }
 
 .wp-history-settings h2 {

@@ -8,7 +8,7 @@ WP History uses a site-prefixed `wp_history_events` table and WordPress Cron for
 
 Activity comes from WordPress core hooks. For content, the log records object IDs and changed field names. Titles are included for published, unprotected, viewable content. The log stores actor user IDs and their display names. Logins use authenticated account IDs, and failed login records omit the attempted identifier. Passwords, post bodies, comment text, email fields, and settings values are excluded. Administrators should apply their organization’s retention policy to the database and any forwarded logs.
 
-WordPress operations that bypass these hooks, third-party plugin actions without corresponding core hooks, and historical events from other audit plugins are outside the log’s coverage. The database log is under the site operator’s control.
+WordPress operations that bypass these hooks and third-party plugin actions without corresponding core hooks are outside live capture. Administrators can import historical Simple History events from the same site through **WP History → Import**. The database log is under the site operator’s control.
 
 ## Development
 
@@ -18,4 +18,10 @@ Run the integration check against a disposable WordPress installation with an ad
 
 ```sh
 WP_HISTORY_RUN_INTEGRATION=1 php tests/integration.php /path/to/disposable/wordpress
+```
+
+Run the import check in an empty disposable fixture without Simple History tables or an external object cache.
+
+```sh
+WP_HISTORY_RUN_INTEGRATION=1 php tests/import.php /path/to/disposable/wordpress
 ```

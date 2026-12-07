@@ -5,11 +5,12 @@ namespace TADL\WPHistory;
 defined( 'ABSPATH' ) || exit;
 
 final class Store {
-	const SCHEMA = 1;
+	const SCHEMA = 2;
 	const SCHEMA_OPTION = 'wp_history_schema';
 	const SETTINGS_OPTION = 'wp_history_settings';
 	const PURGE_HOOK = 'wp_history_purge';
 	const PURGE_CONTINUATION = 'wp_history_continue_purge';
+	const IMPORT_EVENT = 'simple_history';
 
 	public static function upgrade(): bool {
 		if ( (int) get_option( self::SCHEMA_OPTION ) === self::SCHEMA ) {
@@ -35,7 +36,9 @@ final class Store {
 				details text NOT NULL,
 				ip_address varchar(45) NOT NULL DEFAULT '',
 				pinned tinyint(1) unsigned NOT NULL DEFAULT 0,
+				legacy_id bigint(20) unsigned DEFAULT NULL,
 				PRIMARY KEY  (id),
+				UNIQUE KEY legacy_id (legacy_id),
 				KEY recent (occurred_at,id),
 				KEY pinned (pinned,occurred_at,id),
 				KEY event (event,occurred_at),
@@ -43,12 +46,16 @@ final class Store {
 			) {$charset};"
 		);
 
-		if ( $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE id = 0', $table ) ) === null ) {
-			return false;
+		// A completed upgrade must guarantee source ID uniqueness across import retries.
+		$indexes = $wpdb->get_results( $wpdb->prepare( 'SHOW INDEX FROM %i', $table ), ARRAY_A );
+		foreach ( $indexes as $index ) {
+			if ( strtolower( $index['Key_name'] ) === 'legacy_id' && $index['Column_name'] === 'legacy_id' && (int) $index['Non_unique'] === 0 ) {
+				update_option( self::SCHEMA_OPTION, self::SCHEMA, true );
+				return true;
+			}
 		}
 
-		update_option( self::SCHEMA_OPTION, self::SCHEMA, true );
-		return true;
+		return false;
 	}
 
 	public static function activate( bool $network_wide ): void {
@@ -71,7 +78,9 @@ final class Store {
 	}
 
 	public static function definitions(): array {
-		return Capture::definitions() + self::governance_events();
+		return Capture::definitions() + self::governance_events() + [
+			self::IMPORT_EVENT => [ 'label' => __( 'Imported from Simple History', 'wp-history' ), 'level' => 'info' ],
+		];
 	}
 
 	private static function governance_events(): array {
@@ -127,7 +136,7 @@ final class Store {
 
 		$definition = self::definitions()[ $event ] ?? null;
 		$settings = self::settings();
-		if ( $definition === null || in_array( $event, $settings['disabled_events'], true ) ) {
+		if ( $definition === null || $event === self::IMPORT_EVENT || in_array( $event, $settings['disabled_events'], true ) ) {
 			return false;
 		}
 
@@ -147,7 +156,7 @@ final class Store {
 			'actor_label' => self::text( $actor_label ?? '', 191 ),
 			'message' => self::text( $message, 512 ),
 			'details' => wp_json_encode( self::safe_details( $details ) ),
-			'ip_address' => self::request_ip( $settings['ip_mode'] ),
+			'ip_address' => self::ip_address( $_SERVER['REMOTE_ADDR'] ?? '', $settings['ip_mode'] ),
 		];
 		if ( false === $wpdb->insert( self::table(), $row, [ '%s', '%s', '%s', '%d', '%s', '%s', '%s', '%s' ] ) ) {
 			return false;
@@ -155,6 +164,43 @@ final class Store {
 
 		self::forward( (int) $wpdb->insert_id, $row );
 		return true;
+	}
+
+	public static function import_event( array $event ): bool {
+		if ( ! current_user_can( 'manage_options' ) || (int) get_option( self::SCHEMA_OPTION ) !== self::SCHEMA ) {
+			return false;
+		}
+		$legacy_id = (int) $event['legacy_id'];
+		if ( $legacy_id < 1 || ! in_array( $event['level'], [ 'info', 'notice', 'warning' ], true ) ) {
+			return false;
+		}
+
+		global $wpdb;
+		$table = self::table();
+		$row = [
+			'legacy_id' => $legacy_id,
+			'occurred_at' => $event['occurred_at'],
+			'event' => self::IMPORT_EVENT,
+			'level' => $event['level'],
+			'actor_id' => max( 0, (int) $event['actor_id'] ),
+			'actor_label' => self::text( $event['actor_label'], 191 ),
+			'message' => self::text( $event['message'], 512 ),
+			'details' => wp_json_encode( self::safe_details( [ 'legacy_id' => $legacy_id ] + $event['details'] ) ),
+			'ip_address' => self::ip_address( $event['ip_address'], self::settings()['ip_mode'] ),
+			'pinned' => (int) (bool) ( $event['pinned'] ?? false ),
+		];
+
+		$previous = $wpdb->suppress_errors();
+		try {
+			$result = $wpdb->insert( $table, $row, [ '%d', '%s', '%s', '%s', '%d', '%s', '%s', '%s', '%s', '%d' ] );
+		} finally {
+			$wpdb->suppress_errors( $previous );
+		}
+
+		// A retried batch may encounter a row already copied before the cursor was saved.
+		return $result === 1 || (bool) $wpdb->get_var(
+			$wpdb->prepare( 'SELECT id FROM %i WHERE legacy_id = %d', $table, $legacy_id )
+		);
 	}
 
 	private static function text( string $value, int $limit ): string {
@@ -170,6 +216,7 @@ final class Store {
 			'post_id', 'post_type', 'previous_status', 'status', 'changed_fields',
 			'user_id', 'role', 'plugin', 'network', 'theme', 'previous_theme',
 			'version', 'taxonomy', 'term_id', 'comment_id', 'setting',
+			'legacy_id', 'legacy_logger', 'legacy_level', 'legacy_message_key',
 		];
 		$result = [];
 		foreach ( $allowed as $key ) {
@@ -183,8 +230,7 @@ final class Store {
 		return $result;
 	}
 
-	private static function request_ip( string $mode ): string {
-		$address = $_SERVER['REMOTE_ADDR'] ?? '';
+	private static function ip_address( $address, string $mode ): string {
 		if ( $mode === 'off' || ! filter_var( $address, FILTER_VALIDATE_IP ) ) {
 			return '';
 		}
@@ -250,6 +296,21 @@ final class Store {
 			ARRAY_A
 		);
 		return self::format_rows( $rows );
+	}
+
+	public static function activity_counts(): array {
+		global $wpdb;
+		$today = current_datetime()->setTime( 0, 0 );
+		$counts = $wpdb->get_row( $wpdb->prepare(
+			'SELECT COUNT(*) AS week_count, COUNT(CASE WHEN occurred_at >= %s THEN 1 END) AS today_count
+			 FROM %i WHERE occurred_at >= %s AND occurred_at < %s',
+			gmdate( 'Y-m-d H:i:s', $today->getTimestamp() ),
+			self::table(),
+			gmdate( 'Y-m-d H:i:s', $today->modify( '-6 days' )->getTimestamp() ),
+			gmdate( 'Y-m-d H:i:s', $today->modify( '+1 day' )->getTimestamp() )
+		), ARRAY_A );
+
+		return [ 'today' => (int) ( $counts['today_count'] ?? 0 ), 'week' => (int) ( $counts['week_count'] ?? 0 ) ];
 	}
 
 	public static function query( array $filters = [], int $page = 1, int $per_page = 30 ): array {

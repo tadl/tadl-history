@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       WP History
  * Description:       See and manage your WordPress activity log.
- * Version:           0.1.0
+ * Version:           0.2.0
  * Requires at least: 6.5
  * Requires PHP:      8.0
  * Author:            Traverse Area District Library
@@ -16,10 +16,12 @@ namespace TADL\WPHistory;
 
 defined( 'ABSPATH' ) || exit;
 
-const VERSION = '0.1.0';
+const VERSION = '0.2.0';
 
 require_once __DIR__ . '/includes/class-store.php';
 require_once __DIR__ . '/includes/class-capture.php';
+require_once __DIR__ . '/includes/class-importer.php';
+require_once __DIR__ . '/includes/class-widget.php';
 require_once __DIR__ . '/includes/class-admin.php';
 
 register_activation_hook( __FILE__, [ Store::class, 'activate' ] );

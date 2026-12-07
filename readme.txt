@@ -2,7 +2,7 @@
 Requires at least: 6.5
 Requires PHP: 8.0
 Tested up to: 7.1.5
-Stable tag: 0.1.0
+Stable tag: 0.2.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -15,6 +15,11 @@ WP History records WordPress activity and displays recent events in a dashboard 
 For setup and instructions, visit https://wordpress.tools.tadl.org/plugins/wp-history.
 
 == Changelog ==
+
+= 0.2.0 =
+* Added a resumable one-time import from the site's Simple History tables.
+* Moved WP History to its own admin menu with Activity Log, Settings, and Import pages.
+* Added activity counts, search, and a grouped timeline to the dashboard widget.
 
 = 0.1.0 =
 * Added a dashboard widget and WordPress activity logging.

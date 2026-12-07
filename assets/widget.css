@@ -1,0 +1,146 @@
+#wp_history_recent_activity .inside {
+	margin: 0;
+	padding: 0;
+}
+
+.wp-history-widget-counts {
+	background: #f6f7f7;
+	border-bottom: 1px solid #dcdcde;
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	margin: 0;
+}
+
+.wp-history-widget-counts > div {
+	display: flex;
+	flex-direction: column-reverse;
+	gap: 3px;
+	padding: 12px 14px;
+}
+
+.wp-history-widget-counts > div + div {
+	border-inline-start: 1px solid #dcdcde;
+}
+
+.wp-history-widget-counts dt {
+	color: #50575e;
+	font-size: 12px;
+}
+
+.wp-history-widget-counts dd {
+	color: #1d2327;
+	font-size: 22px;
+	font-variant-numeric: tabular-nums;
+	font-weight: 600;
+	line-height: 1;
+	margin: 0;
+}
+
+.wp-history-widget-search {
+	display: grid;
+	gap: 6px;
+	grid-template-columns: minmax(0, 1fr) auto;
+	margin: 12px 14px 10px;
+}
+
+.wp-history-widget-search input[type="search"] {
+	margin: 0;
+	width: 100%;
+}
+
+.wp-history-widget-day {
+	padding: 0 14px;
+}
+
+.wp-history-widget-day h3 {
+	color: #50575e;
+	font-size: 12px;
+	font-weight: 600;
+	margin: 12px 0 0;
+}
+
+.wp-history-widget-timeline {
+	list-style: none;
+	margin: 0;
+}
+
+.wp-history-widget-event {
+	display: grid;
+	gap: 10px;
+	grid-template-columns: 30px minmax(0, 1fr);
+	margin: 0;
+	padding: 10px 0;
+}
+
+.wp-history-widget-event + .wp-history-widget-event {
+	border-top: 1px solid #f0f0f1;
+}
+
+.wp-history-widget-icon {
+	background: #edf4f9;
+	border-radius: 50%;
+	color: #135e96;
+	display: grid;
+	font-size: 16px;
+	height: 30px;
+	place-items: center;
+	width: 30px;
+}
+
+.wp-history-widget-event--warning .wp-history-widget-icon {
+	background: #fcf0e3;
+	color: #8a4615;
+}
+
+.wp-history-widget-message {
+	color: #1d2327;
+	font-weight: 600;
+	overflow-wrap: anywhere;
+}
+
+.wp-history-widget .wp-history-widget-meta {
+	align-items: baseline;
+	color: #50575e;
+	display: flex;
+	flex-wrap: wrap;
+	font-size: 12px;
+	gap: 0 10px;
+	margin-top: 2px;
+	overflow-wrap: anywhere;
+}
+
+.wp-history-widget-warning {
+	color: #8a4615;
+	font-weight: 600;
+}
+
+.wp-history-widget-pinned {
+	color: #135e96;
+	font-weight: 600;
+}
+
+.wp-history-widget-empty {
+	margin: 12px 14px;
+}
+
+.wp-history-widget .wp-history-widget-footer {
+	border-top: 1px solid #dcdcde;
+	padding: 10px 14px;
+}
+
+.wp-history-widget-footer a {
+	align-items: center;
+	display: inline-flex;
+	font-weight: 600;
+	gap: 4px;
+}
+
+.wp-history-widget-footer .dashicons {
+	font-size: 13px;
+	height: 13px;
+	width: 13px;
+}
+
+.rtl .wp-history-widget-footer .dashicons {
+	transform: scaleX(-1);
+}
