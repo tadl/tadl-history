@@ -1,0 +1,5 @@
+{
+  "kind": "plugin",
+  "slug": "wp-history",
+  "package_paths": ["wp-history.php", "includes/", "assets/", "readme.txt"]
+}

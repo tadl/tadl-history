@@ -1,0 +1,260 @@
+.wp-history-widget-events {
+	list-style: none;
+	margin: 0;
+}
+
+.wp-history-widget-events li {
+	margin: 0;
+	padding: 8px 0;
+	overflow-wrap: anywhere;
+}
+
+.wp-history-widget-events li + li {
+	border-top: 1px solid #dcdcde;
+}
+
+.wp-history-widget-meta {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0 12px;
+	color: #50575e;
+	font-size: 12px;
+	margin-top: 2px;
+}
+
+.wp-history-widget-footer {
+	margin-bottom: 0;
+}
+
+.wp-history-panel {
+	background: #fff;
+	border: 1px solid #c3c4c7;
+	margin: 16px 0;
+	padding: 16px;
+}
+
+.wp-history-filter-fields {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+	gap: 12px;
+}
+
+.wp-history-field {
+	display: grid;
+	align-content: start;
+	gap: 4px;
+	font-weight: 600;
+	min-width: 0;
+}
+
+.wp-history-field select,
+.wp-history-field input,
+.wp-history-field small {
+	font-weight: 400;
+}
+
+.wp-history-filter .wp-history-field select,
+.wp-history-filter .wp-history-field input {
+	width: 100%;
+	max-width: none;
+	margin: 0;
+}
+
+.wp-history-filter-actions,
+.wp-history-pagination {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 8px 16px;
+	margin-top: 14px;
+}
+
+.wp-history-result-count {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0 12px;
+	margin-bottom: 8px;
+}
+
+.wp-history-sort-hint {
+	color: #50575e;
+}
+
+.wp-history-events {
+	table-layout: fixed;
+}
+
+.wp-history-events th:first-child {
+	width: 19%;
+}
+
+.wp-history-events th:nth-child(3) {
+	width: 7rem;
+}
+
+.wp-history-events th:nth-child(4) {
+	width: 7rem;
+}
+
+.wp-history-events th,
+.wp-history-events td {
+	padding: 10px 12px;
+	overflow-wrap: anywhere;
+}
+
+.wp-history-event-meta time,
+.wp-history-pin-label {
+	display: block;
+	margin-bottom: 3px;
+}
+
+.wp-history-event-message {
+	font-weight: 600;
+}
+
+.wp-history-event-type {
+	color: #50575e;
+	font-size: 12px;
+}
+
+.wp-history-level-warning {
+	color: #8c3a0a;
+	font-weight: 600;
+}
+
+.wp-history-level-notice {
+	font-weight: 600;
+}
+
+.wp-history-details {
+	margin-top: 6px;
+}
+
+.wp-history-details summary {
+	color: #135e96;
+	cursor: pointer;
+	width: fit-content;
+}
+
+.wp-history-details summary:focus-visible {
+	outline: 2px solid #2271b1;
+	outline-offset: 2px;
+}
+
+.wp-history-details dl {
+	display: grid;
+	grid-template-columns: minmax(4rem, auto) minmax(0, 1fr);
+	gap: 4px 12px;
+	margin: 8px 0 0;
+}
+
+.wp-history-details dt {
+	font-weight: 600;
+}
+
+.wp-history-details dd {
+	margin: 0;
+}
+
+.wp-history-settings {
+	max-width: 56rem;
+}
+
+.wp-history-settings h2 {
+	margin-top: 0;
+}
+
+.wp-history-settings .wp-history-field {
+	width: min(100%, 18rem);
+}
+
+.wp-history-settings p + .wp-history-field {
+	margin-top: 16px;
+}
+
+.wp-history-recording {
+	border-top: 1px solid #dcdcde;
+	margin: 24px 0 0;
+	padding-top: 8px;
+}
+
+.wp-history-recording legend {
+	font-size: 1.3em;
+	font-weight: 600;
+	padding-inline-end: 8px;
+}
+
+.wp-history-event-options {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+	gap: 8px 16px;
+	margin-top: 12px;
+}
+
+.wp-history-settings .submit {
+	padding-bottom: 0;
+}
+
+@media (max-width: 782px) {
+	.wp-history-filter-fields {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+
+	.wp-history-events thead {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
+	}
+
+	.wp-history-events,
+	.wp-history-events tbody {
+		display: block;
+	}
+
+	.wp-history-events tbody tr {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto;
+		grid-template-areas:
+			"meta level"
+			"activity activity"
+			"actions actions";
+		gap: 8px;
+		padding: 12px;
+	}
+
+	.wp-history-events td {
+		display: block;
+		padding: 0;
+	}
+
+	.wp-history-event-meta {
+		grid-area: meta;
+	}
+
+	.wp-history-event-content {
+		grid-area: activity;
+	}
+
+	.wp-history-event-level {
+		grid-area: level;
+	}
+
+	.wp-history-event-actions {
+		grid-area: actions;
+	}
+
+	.wp-history-event-actions form {
+		display: flex;
+		align-items: baseline;
+		gap: 0 8px;
+	}
+}
+
+@media (max-width: 359px) {
+	.wp-history-filter-fields {
+		grid-template-columns: 1fr;
+	}
+}
