@@ -26,6 +26,12 @@ Search the message or actor’s display name. Filter by event type, level, user 
 
 Use **Sort by** and **Order** to sort by date, event ID, or level. Pinned events appear first within the current filters. Expand **Details** to see the event ID and available context. Use **Pin** to keep an event at the top and exempt it from automatic cleanup. Use **Unpin** when the event can return to normal retention.
 
+## Review activity trends
+
+Open **WP History → Insights** and choose the last 7, 30, or 90 days. Review daily activity, warnings, event categories, peak hours and weekdays, and the accounts that appear most often. Choose a date or account to see the corresponding activity log entries. Dates and times use the site’s time zone.
+
+Insights includes retained WordPress events and retained Simple History imports. Activity without a user ID counts toward event totals. Active account counts use WordPress user IDs.
+
 ## Configure retention and recording
 
 Open **WP History → Settings**.

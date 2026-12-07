@@ -8,6 +8,7 @@ final class Admin {
 
 	private const CAPABILITY = 'manage_options';
 	private const PAGE = 'wp-history';
+	private const INSIGHTS_PAGE = 'wp-history-insights';
 	private const SETTINGS_PAGE = 'wp-history-settings';
 	private const IMPORT_PAGE = 'wp-history-import';
 	private const IMPORT_ACTION = 'wp_history_import';
@@ -44,6 +45,14 @@ final class Admin {
 			__( 'Activity Log', 'wp-history' ),
 			self::CAPABILITY,
 			self::PAGE
+		);
+		self::$screens[ self::INSIGHTS_PAGE ] = add_submenu_page(
+			self::PAGE,
+			__( 'WP History Insights', 'wp-history' ),
+			__( 'Insights', 'wp-history' ),
+			self::CAPABILITY,
+			self::INSIGHTS_PAGE,
+			array( Insights::class, 'screen' )
 		);
 		self::$screens[ self::SETTINGS_PAGE ] = add_submenu_page(
 			self::PAGE,
@@ -93,6 +102,9 @@ final class Admin {
 		}
 		if ( $hook === 'index.php' ) {
 			wp_enqueue_style( 'wp-history-widget', $assets . 'widget.css', array(), VERSION );
+		}
+		if ( $hook === ( self::$screens[ self::INSIGHTS_PAGE ] ?? null ) ) {
+			wp_enqueue_style( 'wp-history-insights', $assets . 'insights.css', array( 'wp-history-admin' ), VERSION );
 		}
 		if ( $hook === ( self::$screens[ self::IMPORT_PAGE ] ?? null ) ) {
 			wp_enqueue_script( 'wp-history-import', $assets . 'import.js', array(), VERSION, true );

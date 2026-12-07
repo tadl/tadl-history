@@ -1,0 +1,325 @@
+.wp-history-insights {
+	--wp-history-insights-activity: #236994;
+	--wp-history-insights-warning: #a95720;
+	--wp-history-insights-border: #dcdcde;
+	--wp-history-insights-muted: #50575e;
+	max-width: 1296px;
+}
+
+.wp-history-insights-header,
+.wp-history-insights-panel-heading {
+	align-items: baseline;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px 16px;
+	justify-content: space-between;
+}
+
+.wp-history-insights-header {
+	margin-block-end: 16px;
+}
+
+.wp-history-insights-period {
+	color: var(--wp-history-insights-muted);
+	margin-block: 2px 0;
+}
+
+.wp-history-insights-ranges {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+}
+
+.wp-history-insights .wp-history-insights-metrics,
+.wp-history-insights-grid {
+	display: grid;
+	gap: 12px;
+	margin: 0 0 12px;
+}
+
+.wp-history-insights .wp-history-insights-metrics {
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.wp-history-insights-grid {
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.wp-history-insights-metrics > div,
+.wp-history-insights-panel {
+	background: #fff;
+	border: 1px solid var(--wp-history-insights-border);
+	border-radius: 4px;
+	min-width: 0;
+	padding: 16px;
+}
+
+.wp-history-insights-metrics > div {
+	display: flex;
+	flex-direction: column-reverse;
+	gap: 6px;
+}
+
+.wp-history-insights-metrics dt,
+.wp-history-insights-peak dt {
+	color: var(--wp-history-insights-muted);
+	font-weight: 500;
+	overflow-wrap: anywhere;
+}
+
+.wp-history-insights-metrics dd,
+.wp-history-insights-peak dd {
+	font-variant-numeric: tabular-nums;
+	font-weight: 600;
+	margin: 0;
+}
+
+.wp-history-insights-metrics dd {
+	color: #1d2327;
+	font-size: clamp(20px, 3vw, 30px);
+	line-height: 1.1;
+	overflow-wrap: anywhere;
+}
+
+.wp-history-insights-warnings dd {
+	color: #8c3a0a;
+}
+
+.wp-history-insights-panel {
+	margin-block-end: 12px;
+}
+
+.wp-history-insights-grid .wp-history-insights-panel {
+	margin-block-end: 0;
+}
+
+.wp-history-insights-panel h2 {
+	font-size: 15px;
+	line-height: 1.4;
+	margin: 0;
+}
+
+.wp-history-insights-panel > p:last-child {
+	margin-block-end: 0;
+}
+
+.wp-history-insights-legend {
+	color: var(--wp-history-insights-muted);
+	display: flex;
+	flex-wrap: wrap;
+	font-size: 12px;
+	gap: 6px 14px;
+	margin: 12px 0 8px;
+}
+
+.wp-history-insights-legend li {
+	align-items: center;
+	display: flex;
+	gap: 6px;
+	margin: 0;
+}
+
+.wp-history-insights-legend li::before {
+	background: var(--wp-history-insights-activity);
+	block-size: 8px;
+	border-radius: 2px;
+	content: '';
+	inline-size: 8px;
+}
+
+.wp-history-insights-legend li:last-child::before {
+	background: var(--wp-history-insights-warning);
+}
+
+.wp-history-insights-chart-scroll {
+	overflow-x: auto;
+}
+
+.wp-history-insights-chart {
+	--wp-history-plot-height: 9rem;
+	display: grid;
+	gap: 8px;
+	grid-template-columns: auto minmax(0, 1fr);
+	min-inline-size: calc(var(--wp-history-day-count) * 24px + 3.5rem);
+	padding: 3px 3px 0;
+}
+
+.wp-history-insights-axis {
+	block-size: var(--wp-history-plot-height);
+	color: var(--wp-history-insights-muted);
+	display: flex;
+	flex-direction: column;
+	font-size: 11px;
+	font-variant-numeric: tabular-nums;
+	justify-content: space-between;
+	text-align: end;
+}
+
+.wp-history-insights-days {
+	display: grid;
+	grid-template-columns: repeat(var(--wp-history-day-count), minmax(0, 1fr));
+	list-style: none;
+	margin: 0;
+	padding-block-end: 1.65rem;
+	position: relative;
+}
+
+.wp-history-insights-days::before {
+	background: repeating-linear-gradient(to top, var(--wp-history-insights-border) 0 1px, transparent 1px 25%);
+	block-size: var(--wp-history-plot-height);
+	border-block-start: 1px solid var(--wp-history-insights-border);
+	box-sizing: border-box;
+	content: '';
+	inset: 0 0 auto;
+	pointer-events: none;
+	position: absolute;
+}
+
+.wp-history-insights-day {
+	margin: 0;
+	position: relative;
+}
+
+.wp-history-insights-day a {
+	align-items: end;
+	block-size: var(--wp-history-plot-height);
+	border-radius: 2px;
+	display: flex;
+	justify-content: center;
+}
+
+.wp-history-insights-day a:hover {
+	background: #edf4f9;
+}
+
+.wp-history-insights-day a:focus-visible {
+	outline: 2px solid var(--wp-admin-theme-color, #2271b1);
+	outline-offset: -2px;
+}
+
+.wp-history-insights-bar {
+	background: linear-gradient(to top, var(--wp-history-insights-activity) calc(100% - var(--wp-history-warning-part)), var(--wp-history-insights-warning) calc(100% - var(--wp-history-warning-part)));
+	block-size: var(--wp-history-height);
+	border-radius: 2px 2px 0 0;
+	inline-size: min(74%, 2.25rem);
+	min-block-size: 2px;
+}
+
+.wp-history-insights-bar-empty {
+	background: #c3c4c7;
+}
+
+.wp-history-insights-day time {
+	color: var(--wp-history-insights-muted);
+	font-size: 11px;
+	inset-block-start: calc(100% + 4px);
+	left: 50%;
+	position: absolute;
+	transform: translateX(-50%);
+	white-space: nowrap;
+}
+
+.wp-history-insights-day:first-child time,
+.wp-history-insights-day:last-child time {
+	left: auto;
+	transform: none;
+}
+
+.wp-history-insights-day:first-child time {
+	inset-inline-start: 0;
+}
+
+.wp-history-insights-day:last-child time {
+	inset-inline-end: 0;
+}
+
+.wp-history-insights-breakdown,
+.wp-history-insights-actors {
+	list-style: none;
+	margin: 8px 0 0;
+}
+
+.wp-history-insights-breakdown li,
+.wp-history-insights-actors li {
+	align-items: baseline;
+	display: grid;
+	gap: 5px 12px;
+	grid-template-columns: minmax(0, 1fr) auto;
+	margin: 0;
+	overflow-wrap: anywhere;
+	padding: 7px 0;
+}
+
+.wp-history-insights-category-track {
+	background: #edf0f2;
+	block-size: 5px;
+	border-radius: 3px;
+	grid-column: 1 / -1;
+}
+
+.wp-history-insights-category-track::before {
+	background: var(--wp-history-insights-activity);
+	block-size: 100%;
+	border-radius: inherit;
+	content: '';
+	display: block;
+	inline-size: var(--wp-history-category-share);
+}
+
+.wp-history-insights-actors li + li {
+	border-block-start: 1px solid #eef0f2;
+}
+
+.wp-history-insights-actors li span {
+	color: var(--wp-history-insights-muted);
+	font-variant-numeric: tabular-nums;
+}
+
+.wp-history-insights-peak dl {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px 24px;
+	margin: 8px 0 0;
+}
+
+.wp-history-insights-peak dd {
+	font-size: 15px;
+	margin-block-start: 2px;
+}
+
+@media (max-width: 782px) {
+	.wp-history-insights-grid {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	.wp-history-insights-metrics > div,
+	.wp-history-insights-panel {
+		padding: 12px;
+	}
+}
+
+@media (max-width: 400px) {
+	.wp-history-insights-ranges .button {
+		font-size: 12px;
+	}
+
+	.wp-history-insights .wp-history-insights-metrics {
+		gap: 6px;
+	}
+
+	.wp-history-insights-metrics > div {
+		padding: 8px;
+	}
+}
+
+@media (forced-colors: active) {
+	.wp-history-insights {
+		--wp-history-insights-activity: LinkText;
+		--wp-history-insights-warning: CanvasText;
+	}
+
+	.wp-history-insights-bar,
+	.wp-history-insights-legend li::before {
+		forced-color-adjust: none;
+	}
+}

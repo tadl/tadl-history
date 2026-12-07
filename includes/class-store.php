@@ -502,7 +502,7 @@ final class Store {
 		}
 	}
 
-	private static function table(): string {
+	public static function table(): string {
 		global $wpdb;
 		return $wpdb->prefix . 'wp_history_events';
 	}
