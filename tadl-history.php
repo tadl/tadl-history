@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       TADL History
  * Description:       See and manage your WordPress activity log.
- * Version:           0.3.2
+ * Version:           0.3.3
  * Requires at least: 6.5
  * Requires PHP:      8.0
  * Author:            Traverse Area District Library
@@ -16,7 +16,7 @@ namespace TADL\WPHistory;
 
 defined( 'ABSPATH' ) || exit;
 
-const VERSION = '0.3.2';
+const VERSION = '0.3.3';
 
 require_once __DIR__ . '/includes/class-store.php';
 require_once __DIR__ . '/includes/class-capture.php';

@@ -8,6 +8,7 @@
 namespace TADL\WPHistory;
 
 use WP_Comment;
+use WP_Error;
 use WP_Post;
 use WP_Theme;
 use WP_User;
@@ -27,7 +28,7 @@ final class Capture {
 
 		add_action( 'wp_login', array( self::class, 'login' ), 10, 2 );
 		add_action( 'wp_logout', array( self::class, 'logout' ) );
-		add_action( 'wp_login_failed', array( self::class, 'login_failed' ), 10, 0 );
+		add_action( 'wp_login_failed', array( self::class, 'login_failed' ), 10, 2 );
 		add_action( 'user_register', array( self::class, 'user_event' ) );
 		add_action( 'profile_update', array( self::class, 'user_event' ) );
 		add_action( 'deleted_user', array( self::class, 'user_event' ) );
@@ -222,12 +223,38 @@ final class Capture {
 		}
 	}
 
-	public static function login_failed(): void {
+	public static function login_failed( $username = '', $error = null ): void {
 		// Sample failed attempts per site to limit noise during login bursts.
 		if ( get_transient( 'wp_history_recent_failed_login' ) ) {
 			return;
 		}
-		if ( Store::record( 'login_failed', __( 'A WordPress login attempt failed.', 'wp-history' ), array(), 0, __( 'Visitor', 'wp-history' ) ) ) {
+
+		$username = is_string( $username ) ? wp_html_excerpt( sanitize_text_field( $username ), 191, '' ) : '';
+		// Authentication plugins can include sensitive values in error text and data.
+		$code = $error instanceof WP_Error ? $error->get_error_code() : '';
+		$code = is_string( $code ) || is_int( $code ) ? (string) $code : '';
+		$code = preg_match( '/^[a-z0-9][a-z0-9_.-]{0,63}$/iD', $code ) ? $code : 'authentication_failed';
+		$reason = match ( $code ) {
+			'invalid_username' => __( 'username does not exist', 'wp-history' ),
+			'invalid_email' => __( 'email address does not exist', 'wp-history' ),
+			'incorrect_password' => __( 'incorrect password', 'wp-history' ),
+			'empty_username' => __( 'username is empty', 'wp-history' ),
+			'empty_password' => __( 'password is empty', 'wp-history' ),
+			'authentication_failed' => __( 'authentication failed', 'wp-history' ),
+			'spammer_account' => __( 'account marked as spam', 'wp-history' ),
+			'expired_session' => __( 'session expired', 'wp-history' ),
+			'application_passwords_disabled' => __( 'application passwords are disabled', 'wp-history' ),
+			'application_passwords_disabled_for_user' => __( 'application passwords are disabled for this account', 'wp-history' ),
+			/* translators: %s: Authentication error code. */
+			default => sprintf( __( 'authentication rejected, code %s', 'wp-history' ), $code ),
+		};
+		$message = $username === ''
+			/* translators: %s: Reason the login failed. */
+			? sprintf( __( 'Failed to log in (%s).', 'wp-history' ), $reason )
+			/* translators: 1: Attempted login identifier, 2: Reason the login failed. */
+			: sprintf( __( 'Failed to log in as "%1$s" (%2$s).', 'wp-history' ), $username, $reason );
+		$details = array( 'attempted_username' => $username, 'failure_reason' => $reason, 'failure_code' => $code );
+		if ( Store::record( 'login_failed', $message, $details, 0, __( 'Visitor', 'wp-history' ) ) ) {
 			set_transient( 'wp_history_recent_failed_login', 1, MINUTE_IN_SECONDS );
 		}
 	}

@@ -2,7 +2,7 @@
 Requires at least: 6.5
 Requires PHP: 8.0
 Tested up to: 7.2
-Stable tag: 0.3.2
+Stable tag: 0.3.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -15,6 +15,10 @@ TADL History records WordPress activity and displays recent events in a dashboar
 For setup and instructions, visit https://wordpress.tools.tadl.org/plugins/tadl-history.
 
 == Changelog ==
+
+= 0.3.3 =
+* Show email-based WordPress account labels, including existing activity linked to those accounts.
+* Include the attempted username and WordPress error in native failed-login events.
 
 = 0.3.2 =
 * Use TADL URLs for the activity log, Insights, settings and import. Redirect existing bookmarks and keep the selected filters or Insights range.

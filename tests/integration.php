@@ -1,5 +1,6 @@
 <?php
 
+use TADL\WPHistory\Admin;
 use TADL\WPHistory\Store;
 
 if ( PHP_SAPI !== 'cli' ) {
@@ -142,14 +143,72 @@ try {
 	check( [ $tie, $end, $start ] === matching_ids( $filters + [ 'orderby' => 'level', 'order' => 'asc' ] ), 'Level sorting keeps a deterministic order.' );
 	check( [ $start ] === matching_ids( [ 'search' => '100%' ] ), 'A percent in search is treated as literal text.' );
 
+	$editor_login = 'synthetic-history-editor@example.org';
 	$editor = wp_insert_user( [
-		'user_login' => 'wp_history_example_' . wp_generate_password( 10, false ),
+		'user_login' => $editor_login,
 		'user_pass' => wp_generate_password( 32 ),
 		'user_email' => 'wp-history-editor@example.org',
-		'display_name' => 'Synthetic editor',
+		'display_name' => $editor_login,
 		'role' => 'editor',
 	] );
 	check( is_int( $editor ) && $editor > 0, 'A synthetic WordPress editor can be created in the fixture.' );
+
+	$contact = 'synthetic-contact@example.test';
+	check( Store::record( 'post_updated', "Synthetic registered account event mentioning {$contact}", [ 'attempted_username' => $contact ], $editor ), 'A registered account event with an email login can be recorded.' );
+	$account_event = Store::query( [ 'search' => 'Synthetic registered account event' ] )['events'][0] ?? [];
+	check( ( $account_event['actor_label'] ?? '' ) === $editor_login && Admin::actor_label( $account_event ) === $editor_login, 'A newly recorded event displays the account’s email-shaped login.' );
+	check( $account_event['message'] === 'Synthetic registered account event mentioning [email omitted]' && ( $account_event['details']['attempted_username'] ?? '' ) === '[email omitted]', 'Freeform messages and details still redact email addresses.' );
+	check( Store::record( 'login_failed', 'Synthetic anonymous account event', [], 0, $contact ), 'An anonymous event can be recorded.' );
+	$guest_event = Store::query( [ 'search' => 'Synthetic anonymous account event' ] )['events'][0] ?? [];
+	check( ( $guest_event['actor_label'] ?? '' ) === '[email omitted]', 'An anonymous actor label does not preserve an email address.' );
+
+	check( Store::import_event( [
+		'legacy_id' => 8012,
+		'occurred_at' => gmdate( 'Y-m-d H:i:s' ),
+		'actor_id' => $editor,
+		'actor_label' => $editor_login,
+		'level' => 'info',
+		'message' => 'Synthetic imported account event',
+		'details' => [],
+		'ip_address' => '',
+	] ), 'A legacy event from a registered email-login account can be imported.' );
+	$imported_account = Store::query( [ 'search' => 'Synthetic imported account event' ] )['events'][0] ?? [];
+	check( ( $imported_account['actor_label'] ?? '' ) === $editor_login, 'An imported event preserves the registered account’s login.' );
+
+	check( $wpdb->update( $wpdb->prefix . 'wp_history_events', [ 'actor_label' => '[email omitted]' ], [ 'id' => $account_event['id'] ], [ '%s' ], [ '%d' ] ) === 1, 'Simulates a previous release’s redacted account label.' );
+	$legacy_label = Store::query( [ 'search' => 'Synthetic registered account event' ] )['events'][0] ?? [];
+	check( ( $legacy_label['actor_label'] ?? '' ) === '[email omitted]' && Admin::actor_label( $legacy_label ) === $editor_login, 'A redacted historical label resolves to its WordPress account in the display.' );
+	$removed_account = 89999;
+	check( Admin::actor_label( [ 'actor_id' => $removed_account, 'actor_label' => '[email omitted]' ] ) === 'User ' . number_format_i18n( $removed_account ), 'A redacted label for an absent account falls back to its user ID.' );
+
+	$known_login = 'synthetic-history-login';
+	check( is_int( wp_insert_user( [
+		'user_login' => $known_login,
+		'user_pass' => wp_generate_password( 32 ),
+		'user_email' => 'synthetic-history-login@example.org',
+		'role' => 'subscriber',
+	] ) ), 'A separate synthetic account can be created for native login tests.' );
+	$failed_login_filter = [ 'event' => 'login_failed' ];
+	$failed_login_count = Store::query( $failed_login_filter )['total'];
+	foreach ( [
+		'synthetic-unknown-login' => [ 'invalid_username', 'username does not exist' ],
+		$known_login => [ 'incorrect_password', 'incorrect password' ],
+		'synthetic-unknown@example.net' => [ 'invalid_email', 'email address does not exist' ],
+		'synthetic-history-login@example.org' => [ 'incorrect_password', 'incorrect password' ],
+	] as $attempted_username => [ $failure_code, $reason ] ) {
+		delete_transient( 'wp_history_recent_failed_login' );
+		$authenticated = wp_authenticate( $attempted_username, wp_generate_password( 32 ) );
+		check( is_wp_error( $authenticated ) && $authenticated->get_error_code() === $failure_code, 'The native authentication hook receives the expected WordPress failure.' );
+		$failed_logins = Store::query( $failed_login_filter );
+		check( $failed_logins['total'] === ++$failed_login_count, 'The sampled native login failure adds exactly one event.' );
+		$failure = $failed_logins['events'][0];
+		check( $failure['actor_id'] === 0 && ( $failure['details']['attempted_username'] ?? '' ) === $attempted_username, 'Failed login events preserve the attempted username or email without attributing the attempt to an authenticated account.' );
+		check( ( $failure['details']['failure_code'] ?? '' ) === $failure_code && ( $failure['details']['failure_reason'] ?? '' ) === $reason, 'Failed login details report the error code and a human-readable reason.' );
+		check( str_contains( $failure['message'], $attempted_username ) && str_contains( $failure['message'], $reason ), 'The event message shows both the login identifier and the reason.' );
+	}
+	wp_authenticate( 'synthetic-throttled-login', wp_generate_password( 32 ) );
+	check( Store::query( $failed_login_filter )['total'] === $failed_login_count, 'The existing site-wide failed-login sample suppresses another attempt in the same interval.' );
+
 	wp_set_current_user( $editor );
 	check( ! Store::save_settings( array_merge( $settings, [ 'ip_mode' => 'full' ] ) ), 'An editor cannot change log settings.' );
 	check( ! Store::set_pinned( $start, true ), 'An editor cannot pin a log event.' );

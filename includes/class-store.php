@@ -11,6 +11,7 @@ final class Store {
 	const PURGE_HOOK = 'wp_history_purge';
 	const PURGE_CONTINUATION = 'wp_history_continue_purge';
 	const IMPORT_EVENT = 'simple_history';
+	private const REDACTED_EMAIL = '[email omitted]';
 
 	public static function upgrade(): bool {
 		if ( (int) get_option( self::SCHEMA_OPTION ) === self::SCHEMA ) {
@@ -143,19 +144,22 @@ final class Store {
 		global $wpdb;
 
 		$actor_id = max( 0, $actor_id ?? get_current_user_id() );
-		if ( $actor_label === null && $actor_id > 0 ) {
-			$user = get_userdata( $actor_id );
-			$actor_label = $user ? $user->display_name : '';
-		}
+		$label = $actor_id > 0
+			? ( $actor_label === null ? self::account_label( $actor_id ) : self::identity_text( $actor_label ) )
+			: self::text( $actor_label ?? '', 191 );
+		$login_failure = $event === 'login_failed';
+		$details = self::safe_details( $details, $login_failure );
+		$identifier = $login_failure ? ( $details['attempted_username'] ?? '' ) : '';
+		$allowed_email = is_string( $identifier ) && is_email( $identifier ) ? $identifier : '';
 
 		$row = [
 			'occurred_at' => gmdate( 'Y-m-d H:i:s' ),
 			'event' => $event,
 			'level' => $definition['level'],
 			'actor_id' => $actor_id,
-			'actor_label' => self::text( $actor_label ?? '', 191 ),
-			'message' => self::text( $message, 512 ),
-			'details' => wp_json_encode( self::safe_details( $details ) ),
+			'actor_label' => $label,
+			'message' => self::text( $message, 512, $allowed_email ),
+			'details' => wp_json_encode( $details ),
 			'ip_address' => self::ip_address( $_SERVER['REMOTE_ADDR'] ?? '', $settings['ip_mode'] ),
 		];
 		if ( false === $wpdb->insert( self::table(), $row, [ '%s', '%s', '%s', '%d', '%s', '%s', '%s', '%s' ] ) ) {
@@ -177,13 +181,14 @@ final class Store {
 
 		global $wpdb;
 		$table = self::table();
+		$actor_id = max( 0, (int) $event['actor_id'] );
 		$row = [
 			'legacy_id' => $legacy_id,
 			'occurred_at' => $event['occurred_at'],
 			'event' => self::IMPORT_EVENT,
 			'level' => $event['level'],
-			'actor_id' => max( 0, (int) $event['actor_id'] ),
-			'actor_label' => self::text( $event['actor_label'], 191 ),
+			'actor_id' => $actor_id,
+			'actor_label' => $actor_id > 0 ? self::identity_text( $event['actor_label'] ) : self::text( $event['actor_label'], 191 ),
 			'message' => self::text( $event['message'], 512 ),
 			'details' => wp_json_encode( self::safe_details( [ 'legacy_id' => $legacy_id ] + $event['details'] ) ),
 			'ip_address' => self::ip_address( $event['ip_address'], self::settings()['ip_mode'] ),
@@ -272,26 +277,54 @@ final class Store {
 		}
 	}
 
-	private static function text( string $value, int $limit ): string {
-		$value = sanitize_text_field( $value );
-		// Display names and content titles sometimes include an email address.
-		$value = preg_replace( '/[^\s<>()"@]+@[^\s<>()"@]+\.[^\s<>()"@]+/u', '[email omitted]', $value ) ?? '';
-		return wp_html_excerpt( $value, $limit );
+	public static function resolve_actor_label( int $actor_id, string $label ): string {
+		if ( $actor_id > 0 && ( $label === '' || str_contains( $label, self::REDACTED_EMAIL ) ) ) {
+			// Earlier releases redacted account labels with the same rule as event text.
+			return self::account_label( $actor_id );
+		}
+		return $label;
 	}
 
-	private static function safe_details( array $details ): array {
+	private static function account_label( int $actor_id ): string {
+		$user = get_userdata( $actor_id );
+		if ( ! $user ) {
+			return '';
+		}
+		$label = $user->display_name !== '' ? $user->display_name : $user->user_login;
+		return self::identity_text( $label );
+	}
+
+	private static function identity_text( string $value ): string {
+		$value = sanitize_text_field( $value );
+		return wp_html_excerpt( is_email( $value ) ? $value : self::redact_emails( $value ), 191 );
+	}
+
+	private static function text( string $value, int $limit, string $allowed_email = '' ): string {
+		return wp_html_excerpt( self::redact_emails( sanitize_text_field( $value ), $allowed_email ), $limit );
+	}
+
+	private static function redact_emails( string $value, string $allowed_email = '' ): string {
+		return preg_replace_callback(
+			'/[^\s<>()"@]+@[^\s<>()"@]+\.[^\s<>()"@]+/u',
+			static fn ( array $match ): string => $match[0] === $allowed_email ? $match[0] : self::REDACTED_EMAIL,
+			$value
+		) ?? '';
+	}
+
+	private static function safe_details( array $details, bool $login_failure = false ): array {
 		$allowed = [
 			'event_id', 'retention_days', 'ip_mode', 'disabled_event_count',
 			'post_id', 'post_type', 'previous_status', 'status', 'changed_fields',
 			'user_id', 'role', 'plugin', 'network', 'theme', 'previous_theme',
 			'version', 'previous_version', 'taxonomy', 'term_id', 'comment_id', 'setting',
 			'legacy_id', 'legacy_logger', 'legacy_level', 'legacy_message_key', 'attempted_username',
+			'failure_reason', 'failure_code',
 		];
 		$result = [];
 		foreach ( $allowed as $key ) {
 			$value = $details[ $key ] ?? null;
 			if ( is_string( $value ) ) {
-				$result[ $key ] = self::text( $value, 191 );
+				$result[ $key ] = $login_failure && $key === 'attempted_username' ? self::identity_text( $value ) : self::text( $value, 191 );
 			} elseif ( is_int( $value ) || is_bool( $value ) ) {
 				$result[ $key ] = $value;
 			}

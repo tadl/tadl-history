@@ -564,6 +564,8 @@ final class Admin {
 			'legacy_level' => __( 'Original level', 'wp-history' ),
 			'legacy_message_key' => __( 'Original message key', 'wp-history' ),
 			'attempted_username' => __( 'Attempted username', 'wp-history' ),
+			'failure_reason' => __( 'Login error', 'wp-history' ),
+			'failure_code' => __( 'Error code', 'wp-history' ),
 		);
 		?>
 		<details class="wp-history-details">
@@ -796,12 +798,14 @@ final class Admin {
 	}
 
 	public static function actor_label( array $event ): string {
-		if ( $event['actor_label'] !== '' ) {
-			return $event['actor_label'];
+		$actor_id = (int) $event['actor_id'];
+		$label = Store::resolve_actor_label( $actor_id, $event['actor_label'] );
+		if ( $label !== '' ) {
+			return $label;
 		}
-		if ( (int) $event['actor_id'] > 0 ) {
+		if ( $actor_id > 0 ) {
 			/* translators: %s: User ID. */
-			return sprintf( __( 'User %s', 'wp-history' ), number_format_i18n( (int) $event['actor_id'] ) );
+			return sprintf( __( 'User %s', 'wp-history' ), number_format_i18n( $actor_id ) );
 		}
 		return __( 'No user', 'wp-history' );
 	}

@@ -26,6 +26,8 @@ Search the message or actor’s display name. Filter by event type, level, user 
 
 Use **Sort by** and **Order** to sort by date, event ID, or level. Pinned events appear first within the current filters. Expand **Details** to see the event ID and available context. Use **Pin** to keep an event at the top and exempt it from automatic cleanup. Use **Unpin** when the event can return to normal retention.
 
+For native sign-in failures, the message shows the attempted username or email and the reason reported by WordPress. **Details** shows the associated error code. The log samples repeated failures during bursts.
+
 ## Review activity trends
 
 Open **TADL History → Insights** and choose the last 7, 30, or 90 days. Review daily activity, warnings, event categories, peak hours and weekdays, and the accounts that appear most often. Choose a date or account to see the corresponding activity log entries. Dates and times use the site’s time zone.
