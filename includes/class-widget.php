@@ -22,7 +22,7 @@ final class Widget {
 			</dl>
 
 			<form method="get" action="<?php echo esc_url( admin_url( 'admin.php' ) ); ?>" class="wp-history-widget-search" role="search" aria-label="<?php esc_attr_e( 'Search TADL History', 'wp-history' ); ?>">
-				<input type="hidden" name="page" value="wp-history">
+				<input type="hidden" name="page" value="<?php echo esc_attr( Admin::PAGE ); ?>">
 				<label class="screen-reader-text" for="wp-history-widget-query"><?php esc_html_e( 'Search activity', 'wp-history' ); ?></label>
 				<input type="search" name="search" id="wp-history-widget-query" maxlength="150" placeholder="<?php esc_attr_e( 'Search activity', 'wp-history' ); ?>">
 				<button class="button" type="submit"><?php esc_html_e( 'Search', 'wp-history' ); ?></button>

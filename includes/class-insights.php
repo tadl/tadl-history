@@ -35,7 +35,7 @@ final class Insights {
 				<nav class="wp-history-insights-ranges" aria-label="<?php esc_attr_e( 'Date range', 'wp-history' ); ?>">
 					<?php foreach ( self::RANGES as $option ) : ?>
 						<?php $selected = $option === $days; ?>
-						<a class="button<?php echo $selected ? ' button-primary' : ''; ?>" href="<?php echo esc_url( self::url( 'wp-history-insights', [ 'days' => $option ] ) ); ?>" <?php echo $selected ? 'aria-current="page"' : ''; ?>>
+						<a class="button<?php echo $selected ? ' button-primary' : ''; ?>" href="<?php echo esc_url( self::url( Admin::INSIGHTS_PAGE, [ 'days' => $option ] ) ); ?>" <?php echo $selected ? 'aria-current="page"' : ''; ?>>
 							<?php
 							printf(
 								/* translators: %s: Number of days. */
@@ -81,7 +81,7 @@ final class Insights {
 			<div class="wp-history-insights-warnings">
 				<dt>
 					<?php if ( $report['warnings'] > 0 ) : ?>
-						<a href="<?php echo esc_url( self::url( 'wp-history', $range + [ 'level' => 'warning' ] ) ); ?>"><?php esc_html_e( 'Warnings', 'wp-history' ); ?></a>
+						<a href="<?php echo esc_url( self::url( Admin::PAGE, $range + [ 'level' => 'warning' ] ) ); ?>"><?php esc_html_e( 'Warnings', 'wp-history' ); ?></a>
 					<?php else : ?>
 						<?php esc_html_e( 'Warnings', 'wp-history' ); ?>
 					<?php endif; ?>
@@ -100,7 +100,7 @@ final class Insights {
 		<section class="wp-history-insights-panel" aria-labelledby="wp-history-insights-daily-heading">
 			<div class="wp-history-insights-panel-heading">
 				<h2 id="wp-history-insights-daily-heading"><?php esc_html_e( 'Daily activity', 'wp-history' ); ?></h2>
-				<a href="<?php echo esc_url( self::url( 'wp-history', $range ) ); ?>"><?php esc_html_e( 'View activity log', 'wp-history' ); ?></a>
+				<a href="<?php echo esc_url( self::url( Admin::PAGE, $range ) ); ?>"><?php esc_html_e( 'View activity log', 'wp-history' ); ?></a>
 			</div>
 			<ul class="wp-history-insights-legend" role="list">
 				<li><?php esc_html_e( 'Other events', 'wp-history' ); ?></li>
@@ -137,7 +137,7 @@ final class Insights {
 		$bar_style = sprintf( '--wp-history-height: %s%%; --wp-history-warning-part: %s%%;', round( 100 * $count / $peak, 2 ), $count > 0 ? round( 100 * $warnings / $count, 2 ) : 0 );
 		?>
 		<li class="wp-history-insights-day">
-			<a href="<?php echo esc_url( self::url( 'wp-history', [ 'from' => $date, 'to' => $date ] ) ); ?>" aria-label="<?php echo esc_attr( $label ); ?>" title="<?php echo esc_attr( $label ); ?>">
+			<a href="<?php echo esc_url( self::url( Admin::PAGE, [ 'from' => $date, 'to' => $date ] ) ); ?>" aria-label="<?php echo esc_attr( $label ); ?>" title="<?php echo esc_attr( $label ); ?>">
 				<span class="wp-history-insights-bar<?php echo $count > 0 ? '' : ' wp-history-insights-bar-empty'; ?>" style="<?php echo esc_attr( $bar_style ); ?>" aria-hidden="true"></span>
 			</a>
 			<?php if ( $show_tick ) : ?>
@@ -185,7 +185,7 @@ final class Insights {
 				<ol class="wp-history-insights-actors" role="list">
 					<?php foreach ( $actors as $actor ) : ?>
 						<li>
-							<a href="<?php echo esc_url( self::url( 'wp-history', $range + [ 'actor_id' => $actor['id'] ] ) ); ?>"><?php echo esc_html( Admin::actor_label( [ 'actor_id' => $actor['id'], 'actor_label' => $actor['label'] ] ) ); ?></a>
+							<a href="<?php echo esc_url( self::url( Admin::PAGE, $range + [ 'actor_id' => $actor['id'] ] ) ); ?>"><?php echo esc_html( Admin::actor_label( [ 'actor_id' => $actor['id'], 'actor_label' => $actor['label'] ] ) ); ?></a>
 							<span>
 								<?php
 								printf(

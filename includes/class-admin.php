@@ -7,10 +7,10 @@ defined( 'ABSPATH' ) || exit;
 final class Admin {
 
 	private const CAPABILITY = 'manage_options';
-	private const PAGE = 'wp-history';
-	private const INSIGHTS_PAGE = 'wp-history-insights';
-	private const SETTINGS_PAGE = 'wp-history-settings';
-	private const IMPORT_PAGE = 'wp-history-import';
+	public const PAGE = 'tadl-history';
+	public const INSIGHTS_PAGE = 'tadl-history-insights';
+	private const SETTINGS_PAGE = 'tadl-history-settings';
+	private const IMPORT_PAGE = 'tadl-history-import';
 	private const IMPORT_ACTION = 'wp_history_import';
 	private const REFRESH_ACTION = 'wp_history_refresh_import';
 	private const PER_PAGE = 30;
@@ -18,7 +18,8 @@ final class Admin {
 
 	public static function register(): void {
 		add_action( 'admin_menu', array( self::class, 'menu' ) );
-		add_action( 'admin_init', array( self::class, 'redirect_dashboard_bookmark' ) );
+		// WordPress checks admin page access before admin_init on an unregistered page.
+		add_action( 'admin_menu', array( self::class, 'redirect_legacy_page' ) );
 		add_action( 'admin_enqueue_scripts', array( self::class, 'enqueue_assets' ) );
 		add_action( 'wp_dashboard_setup', array( self::class, 'register_widget' ) );
 		add_action( 'admin_post_wp_history_settings', array( self::class, 'save_settings' ) );
@@ -72,23 +73,37 @@ final class Admin {
 		);
 	}
 
-	public static function redirect_dashboard_bookmark(): void {
+	public static function redirect_legacy_page(): void {
 		global $pagenow;
-		if ( $pagenow !== 'index.php' || ! is_blog_admin() || ! current_user_can( self::CAPABILITY ) ) {
+		if ( ! in_array( $pagenow, array( 'admin.php', 'index.php' ), true ) || 'GET' !== ( $_SERVER['REQUEST_METHOD'] ?? '' ) || ! current_user_can( self::CAPABILITY ) ) {
 			return;
 		}
 
 		$request = wp_unslash( $_GET );
-		if ( self::input( $request, 'page' ) !== self::PAGE ) {
+		$legacy_page = self::input( $request, 'page' );
+		$pages = array(
+			'wp-history'          => self::PAGE,
+			'wp-history-insights' => self::INSIGHTS_PAGE,
+			'wp-history-settings' => self::SETTINGS_PAGE,
+			'wp-history-import'   => self::IMPORT_PAGE,
+		);
+		if ( ! isset( $pages[ $legacy_page ] ) || ( 'index.php' === $pagenow && 'wp-history' !== $legacy_page ) ) {
 			return;
 		}
-		if ( self::input( $request, 'tab' ) === 'settings' ) {
-			wp_safe_redirect( self::url( array(), self::SETTINGS_PAGE ) );
-		} else {
+
+		$page = $pages[ $legacy_page ];
+		$args = array();
+		if ( 'index.php' === $pagenow && 'settings' === self::input( $request, 'tab' ) ) {
+			$page = self::SETTINGS_PAGE;
+		} elseif ( self::PAGE === $page ) {
 			$filters = self::filters( $request, Store::definitions() );
-			wp_safe_redirect( self::url( self::filter_args( $filters, self::page_number( $request ) ) ) );
+			$args = self::filter_args( $filters, self::page_number( $request ) );
+		} elseif ( self::INSIGHTS_PAGE === $page && in_array( self::input( $request, 'days' ), array( '7', '30', '90' ), true ) ) {
+			$args['days'] = self::input( $request, 'days' );
 		}
-		exit;
+		if ( wp_safe_redirect( self::url( $args, $page ) ) ) {
+			exit;
+		}
 	}
 
 	public static function enqueue_assets( string $hook ): void {
