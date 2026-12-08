@@ -10,4 +10,4 @@ Review 7, 30, or 90 days of activity in Insights to see when warnings clustered 
 
 ## Keep the records you need
 
-Administrators choose which events to record, how long to keep them, and whether to omit, mask, or store IP addresses. Pin important events to keep them past routine cleanup. A resumable import carries over earlier Simple History records with their original dates.
+Administrators choose which events to record, how long to keep them, and whether to omit, mask, or store IP addresses. Pin important events to keep them past routine cleanup.
