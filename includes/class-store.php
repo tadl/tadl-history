@@ -60,11 +60,11 @@ final class Store {
 
 	public static function activate( bool $network_wide ): void {
 		if ( $network_wide ) {
-			wp_die( esc_html__( 'Activate WP History separately on each site that should keep an activity log.', 'wp-history' ) );
+			wp_die( esc_html__( 'Activate TADL History separately on each site that should keep an activity log.', 'wp-history' ) );
 		}
 
 		if ( ! self::upgrade() ) {
-			wp_die( esc_html__( 'WordPress could not create the WP History activity table.', 'wp-history' ) );
+			wp_die( esc_html__( 'WordPress could not create the TADL History activity table.', 'wp-history' ) );
 		}
 
 		if ( ! wp_next_scheduled( self::PURGE_HOOK ) ) {
@@ -85,7 +85,7 @@ final class Store {
 
 	private static function governance_events(): array {
 		return [
-			'history_settings' => [ 'label' => __( 'WP History settings changed', 'wp-history' ), 'level' => 'notice' ],
+			'history_settings' => [ 'label' => __( 'TADL History settings changed', 'wp-history' ), 'level' => 'notice' ],
 			'history_pin' => [ 'label' => __( 'History event pinned', 'wp-history' ), 'level' => 'notice' ],
 			'history_unpin' => [ 'label' => __( 'History event unpinned', 'wp-history' ), 'level' => 'notice' ],
 		];
@@ -121,7 +121,7 @@ final class Store {
 			return $settings === self::settings();
 		}
 
-		self::record( 'history_settings', __( 'Changed WP History settings.', 'wp-history' ), [
+		self::record( 'history_settings', __( 'Changed TADL History settings.', 'wp-history' ), [
 			'retention_days' => $days,
 			'ip_mode' => $mode,
 			'disabled_event_count' => count( $disabled ),

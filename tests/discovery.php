@@ -21,12 +21,12 @@ if ( $wordpress === false || ! is_file( $wordpress . '/wp-load.php' ) ) {
 require $wordpress . '/wp-load.php';
 
 if ( wp_get_environment_type() !== 'local' || ! class_exists( UpdateDiscovery::class ) || wp_using_ext_object_cache() ) {
-	fwrite( STDERR, "Use a disposable local WordPress site with current WP History active and no external object cache.\n" );
+	fwrite( STDERR, "Use a disposable local WordPress site with current TADL History active and no external object cache.\n" );
 	exit( 2 );
 }
 
 if ( Store::query()['total'] !== 0 || $wpdb->last_error !== '' || false === $wpdb->query( 'START TRANSACTION' ) ) {
-	fwrite( STDERR, "Start with an empty WP History log and transaction support in the disposable fixture.\n" );
+	fwrite( STDERR, "Start with an empty TADL History log and transaction support in the disposable fixture.\n" );
 	exit( 2 );
 }
 
@@ -37,7 +37,7 @@ function verify_discovery( bool $condition, string $message ): void {
 }
 
 function discovery_payloads( string $version, int $last_checked ): array {
-	$plugin = 'wp-history/wp-history.php';
+	$plugin = 'tadl-history/tadl-history.php';
 	$theme = wp_get_theme();
 	$stylesheet = $theme->get_stylesheet();
 	$package = 'https://packages.example.invalid/test.zip?token=synthetic-package-marker';
@@ -89,7 +89,7 @@ try {
 	$next_version = '99.50.2';
 	$existing = discovery_payloads( $first_version, $checked - 1 );
 	foreach ( $existing as $transient => $response ) {
-		// An older cache could already exist when WP History starts observing updates.
+		// An older cache could already exist when TADL History starts observing updates.
 		verify_discovery( update_site_option( '_site_transient_' . $transient, $response ), 'Unable to seed an existing update cache.' );
 		$cached = get_site_transient( $transient );
 		$cached->last_checked = $checked;
@@ -101,7 +101,7 @@ try {
 	$fresh['update_core']->updates[] = (object) [ 'response' => 'autoupdate', 'version' => '99.49.0' ];
 	publish_discovery_payloads( $fresh );
 	$expected = [
-		'plugin_update_available' => [ 'plugin' => 'wp-history/wp-history.php', 'previous_version' => \TADL\WPHistory\VERSION ],
+		'plugin_update_available' => [ 'plugin' => 'tadl-history/tadl-history.php', 'previous_version' => \TADL\WPHistory\VERSION ],
 		'theme_update_available' => [ 'theme' => wp_get_theme()->get_stylesheet(), 'previous_version' => wp_get_theme()->get( 'Version' ) ],
 		'core_update_available' => [ 'previous_version' => get_bloginfo( 'version' ) ],
 	];
@@ -155,6 +155,6 @@ try {
 }
 
 if ( $exit_status === 0 ) {
-	fwrite( STDOUT, "WP History update discovery integration checks passed.\n" );
+	fwrite( STDOUT, "TADL History update discovery integration checks passed.\n" );
 }
 exit( $exit_status );

@@ -1,8 +1,8 @@
-=== WP History ===
+=== TADL History ===
 Requires at least: 6.5
 Requires PHP: 8.0
 Tested up to: 7.2
-Stable tag: 0.3.0
+Stable tag: 0.3.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -10,11 +10,14 @@ See and manage your WordPress activity log.
 
 == Description ==
 
-WP History records WordPress activity and displays recent events in a dashboard widget. Administrators can search, filter, sort, and pin events and manage how long events and IP addresses are kept.
+TADL History records WordPress activity and displays recent events in a dashboard widget. Administrators can search, filter, sort, and pin events and manage how long events and IP addresses are kept.
 
-For setup and instructions, visit https://wordpress.tools.tadl.org/plugins/wp-history.
+For setup and instructions, visit https://wordpress.tools.tadl.org/plugins/tadl-history.
 
 == Changelog ==
+
+= 0.3.1 =
+* Renamed the plugin to TADL History and changed its installation slug to tadl-history.
 
 = 0.3.0 =
 * Verified compatibility with WordPress 7.2.

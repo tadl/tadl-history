@@ -158,7 +158,7 @@ final class InsightsData {
 			$tests[] = "(event = %s AND ({$legacy}))";
 			$arguments[] = Store::IMPORT_EVENT;
 			foreach ( $rules['loggers'] as $logger ) {
-				// WP History writes this allowlisted field as compact JSON. Match
+				// TADL History writes this allowlisted field as compact JSON. Match
 				// only its complete key and value, across supported DB versions.
 				$arguments[] = '%' . $wpdb->esc_like( '"legacy_logger":"' . $logger . '"' ) . '%';
 			}

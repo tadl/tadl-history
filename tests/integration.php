@@ -20,12 +20,12 @@ if ( $wordpress === false || ! is_file( $wordpress . '/wp-load.php' ) ) {
 require $wordpress . '/wp-load.php';
 
 if ( wp_get_environment_type() !== 'local' || ! class_exists( Store::class ) ) {
-	fwrite( STDERR, "The fixture must be local with WP History active.\n" );
+	fwrite( STDERR, "The fixture must be local with TADL History active.\n" );
 	exit( 2 );
 }
 
 if ( Store::query()['total'] !== 0 || $wpdb->last_error !== '' ) {
-	fwrite( STDERR, "Start with an empty, working WP History table in a disposable fixture.\n" );
+	fwrite( STDERR, "Start with an empty, working TADL History table in a disposable fixture.\n" );
 	exit( 2 );
 }
 
@@ -195,6 +195,6 @@ try {
 }
 
 if ( $exit_status === 0 ) {
-	printf( "%d WP History integration checks passed (WordPress %s, PHP %s).\n", $checks, get_bloginfo( 'version' ), PHP_VERSION );
+	printf( "%d TADL History integration checks passed (WordPress %s, PHP %s).\n", $checks, get_bloginfo( 'version' ), PHP_VERSION );
 }
 exit( $exit_status );

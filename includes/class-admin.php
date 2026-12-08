@@ -31,8 +31,8 @@ final class Admin {
 
 	public static function menu(): void {
 		self::$screens[ self::PAGE ] = add_menu_page(
-			__( 'WP History', 'wp-history' ),
-			__( 'WP History', 'wp-history' ),
+			__( 'TADL History', 'wp-history' ),
+			__( 'TADL History', 'wp-history' ),
 			self::CAPABILITY,
 			self::PAGE,
 			array( self::class, 'log_screen' ),
@@ -41,14 +41,14 @@ final class Admin {
 		);
 		add_submenu_page(
 			self::PAGE,
-			__( 'WP History', 'wp-history' ),
+			__( 'TADL History', 'wp-history' ),
 			__( 'Activity Log', 'wp-history' ),
 			self::CAPABILITY,
 			self::PAGE
 		);
 		self::$screens[ self::INSIGHTS_PAGE ] = add_submenu_page(
 			self::PAGE,
-			__( 'WP History Insights', 'wp-history' ),
+			__( 'TADL History Insights', 'wp-history' ),
 			__( 'Insights', 'wp-history' ),
 			self::CAPABILITY,
 			self::INSIGHTS_PAGE,
@@ -56,7 +56,7 @@ final class Admin {
 		);
 		self::$screens[ self::SETTINGS_PAGE ] = add_submenu_page(
 			self::PAGE,
-			__( 'WP History Settings', 'wp-history' ),
+			__( 'TADL History Settings', 'wp-history' ),
 			__( 'Settings', 'wp-history' ),
 			self::CAPABILITY,
 			self::SETTINGS_PAGE,
@@ -113,7 +113,7 @@ final class Admin {
 
 	public static function register_widget(): void {
 		if ( current_user_can( self::CAPABILITY ) ) {
-			wp_add_dashboard_widget( 'wp_history_recent_activity', __( 'WP History', 'wp-history' ), array( self::class, 'widget' ) );
+			wp_add_dashboard_widget( 'wp_history_recent_activity', __( 'TADL History', 'wp-history' ), array( self::class, 'widget' ) );
 		}
 	}
 
@@ -129,7 +129,7 @@ final class Admin {
 		$request = wp_unslash( $_GET );
 		?>
 		<div class="wrap wp-history-admin">
-			<h1><?php esc_html_e( 'WP History', 'wp-history' ); ?></h1>
+			<h1><?php esc_html_e( 'TADL History', 'wp-history' ); ?></h1>
 			<?php self::notice( self::input( $request, 'wp_history_notice' ) ); ?>
 			<?php self::log( $request ); ?>
 		</div>
@@ -140,7 +140,7 @@ final class Admin {
 		self::require_access();
 		?>
 		<div class="wrap wp-history-admin">
-			<h1><?php esc_html_e( 'WP History Settings', 'wp-history' ); ?></h1>
+			<h1><?php esc_html_e( 'TADL History Settings', 'wp-history' ); ?></h1>
 			<?php self::notice( self::input( wp_unslash( $_GET ), 'wp_history_notice' ) ); ?>
 			<?php self::settings(); ?>
 		</div>
@@ -163,7 +163,7 @@ final class Admin {
 		<div class="wrap wp-history-admin">
 			<h1><?php esc_html_e( 'Import Simple History', 'wp-history' ); ?></h1>
 			<div class="wp-history-panel wp-history-import">
-				<p><?php esc_html_e( 'Copy the Simple History events stored on this site. Imported events keep their original dates and follow WP History’s retention and IP address settings.', 'wp-history' ); ?></p>
+				<p><?php esc_html_e( 'Copy the Simple History events stored on this site. Imported events keep their original dates and follow TADL History’s retention and IP address settings.', 'wp-history' ); ?></p>
 				<?php if ( $can_import ) : ?>
 					<?php if ( $oldest !== false ) : ?>
 						<p>
@@ -637,7 +637,7 @@ final class Admin {
 			<p id="wp-history-ip-help" class="description"><?php esc_html_e( 'Applies to new events. Previously recorded addresses stay with their events until those events expire.', 'wp-history' ); ?></p>
 			<fieldset class="wp-history-recording">
 				<legend><?php esc_html_e( 'Recorded event types', 'wp-history' ); ?></legend>
-				<p class="description"><?php esc_html_e( 'Choose which activity to record. Changes to WP History settings and pinned events are always recorded.', 'wp-history' ); ?></p>
+				<p class="description"><?php esc_html_e( 'Choose which activity to record. Changes to TADL History settings and pinned events are always recorded.', 'wp-history' ); ?></p>
 				<div class="wp-history-event-options">
 					<?php foreach ( Capture::definitions() as $key => $definition ) : ?>
 						<label>
@@ -695,13 +695,13 @@ final class Admin {
 	private static function require_post(): void {
 		self::require_access();
 		if ( ( $_SERVER['REQUEST_METHOD'] ?? '' ) !== 'POST' ) {
-			wp_die( esc_html__( 'Submit this action from the WP History page.', 'wp-history' ), '', array( 'response' => 405 ) );
+			wp_die( esc_html__( 'Submit this action from the TADL History page.', 'wp-history' ), '', array( 'response' => 405 ) );
 		}
 	}
 
 	private static function require_access(): void {
 		if ( ! current_user_can( self::CAPABILITY ) ) {
-			wp_die( esc_html__( 'You do not have permission to access WP History.', 'wp-history' ), '', array( 'response' => 403 ) );
+			wp_die( esc_html__( 'You do not have permission to access TADL History.', 'wp-history' ), '', array( 'response' => 403 ) );
 		}
 	}
 
@@ -761,11 +761,11 @@ final class Admin {
 
 	private static function notice( string $key ): void {
 		$messages = array(
-			'settings_saved' => __( 'WP History settings saved.', 'wp-history' ),
-			'settings_error' => __( 'WP History could not save these settings.', 'wp-history' ),
+			'settings_saved' => __( 'TADL History settings saved.', 'wp-history' ),
+			'settings_error' => __( 'TADL History could not save these settings.', 'wp-history' ),
 			'pinned' => __( 'Event pinned.', 'wp-history' ),
 			'unpinned' => __( 'Event unpinned.', 'wp-history' ),
-			'pin_error' => __( 'WP History could not change the pinned status of this event.', 'wp-history' ),
+			'pin_error' => __( 'TADL History could not change the pinned status of this event.', 'wp-history' ),
 		);
 		if ( isset( $messages[ $key ] ) ) {
 			wp_admin_notice( $messages[ $key ], array( 'type' => str_ends_with( $key, '_error' ) ? 'error' : 'success', 'dismissible' => true ) );

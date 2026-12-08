@@ -21,12 +21,12 @@ if ( $wordpress === false || ! is_file( $wordpress . '/wp-load.php' ) ) {
 require $wordpress . '/wp-load.php';
 
 if ( wp_get_environment_type() !== 'local' || ! class_exists( InsightsData::class ) || wp_using_ext_object_cache() ) {
-	fwrite( STDERR, "Use a disposable local WordPress site with current WP History active and no external object cache.\n" );
+	fwrite( STDERR, "Use a disposable local WordPress site with current TADL History active and no external object cache.\n" );
 	exit( 2 );
 }
 
 if ( Store::query()['total'] !== 0 || $wpdb->last_error !== '' ) {
-	fwrite( STDERR, "Start with an empty, working WP History table in a disposable fixture.\n" );
+	fwrite( STDERR, "Start with an empty, working TADL History table in a disposable fixture.\n" );
 	exit( 2 );
 }
 
@@ -132,6 +132,6 @@ try {
 }
 
 if ( $exit_status === 0 ) {
-	fwrite( STDOUT, "WP History Insights integration checks passed.\n" );
+	fwrite( STDOUT, "TADL History Insights integration checks passed.\n" );
 }
 exit( $exit_status );

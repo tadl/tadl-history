@@ -1,5 +1,5 @@
 {
   "kind": "plugin",
-  "slug": "wp-history",
-  "package_paths": ["wp-history.php", "includes/", "assets/", "readme.txt"]
+  "slug": "tadl-history",
+  "package_paths": ["tadl-history.php", "includes/", "assets/", "readme.txt"]
 }

@@ -21,7 +21,7 @@ if ( $wordpress === false || ! is_file( $wordpress . '/wp-load.php' ) ) {
 require $wordpress . '/wp-load.php';
 
 if ( wp_get_environment_type() !== 'local' || ! class_exists( Importer::class ) || wp_using_ext_object_cache() ) {
-	fwrite( STDERR, "Use a disposable local WordPress site with current WP History active and no external object cache.\n" );
+	fwrite( STDERR, "Use a disposable local WordPress site with current TADL History active and no external object cache.\n" );
 	exit( 2 );
 }
 
@@ -49,7 +49,7 @@ foreach ( [ $events, $contexts ] as $source_table ) {
 
 $administrators = get_users( [ 'role' => 'administrator', 'number' => 1, 'fields' => 'ID' ] );
 if ( ! $administrators || Store::query()['total'] !== 0 || $wpdb->last_error !== '' ) {
-	fwrite( STDERR, "The disposable fixture must have an administrator and an empty WP History log.\n" );
+	fwrite( STDERR, "The disposable fixture must have an administrator and an empty TADL History log.\n" );
 	exit( 2 );
 }
 
@@ -207,7 +207,7 @@ try {
 	$settings['retention_days'] = 365;
 	$settings['ip_mode'] = 'masked';
 	verify_import( Store::save_settings( $settings ), 'The fixture must be able to set retention and IP mode.' );
-	verify_import( Store::record( 'post_updated', 'Synthetic pre-import WP History event' ), 'The pre-existing native event must be written.' );
+	verify_import( Store::record( 'post_updated', 'Synthetic pre-import TADL History event' ), 'The pre-existing native event must be written.' );
 
 	$destination = $wpdb->prefix . 'wp_history_events';
 	$attempts = 0;
@@ -236,7 +236,7 @@ try {
 	verify_import( ( $first['occurred_at'] ?? '' ) === $old_date, 'Imported events should keep their UTC occurrence dates.' );
 	verify_import( $first['actor_id'] === $actor_id && $first['actor_label'] !== '', 'Imported events should identify the historical WordPress actor.' );
 	verify_import( str_contains( $first['message'], 'Updated page' ), 'The known core template should have a readable message.' );
-	verify_import( $first['level'] === 'warning' && $first['details']['legacy_level'] === 'critical', 'The original level should survive mapping to the WP History level.' );
+	verify_import( $first['level'] === 'warning' && $first['details']['legacy_level'] === 'critical', 'The original level should survive mapping to the TADL History level.' );
 	verify_import( $first['details']['legacy_logger'] === 'SimplePostLogger' && (int) $first['details']['legacy_id'] === $first_id, 'The original logger and ID should survive.' );
 	verify_import( $first['ip_address'] === '192.0.2.0', 'Historical IP storage should obey the destination masking mode.' );
 	verify_import( ! isset( $first['details']['post_content'] ), 'Arbitrary source context must stay in Simple History.' );
@@ -278,12 +278,12 @@ try {
 	);
 	verify_import( Store::query( [ 'event' => 'simple_history' ] )['total'] === $source_count - 1, 'All valid source events in the snapshot should be searchable.' );
 	$pinned = Store::query( [ 'event' => 'simple_history', 'pinned' => true ] )['events'][0] ?? [];
-	verify_import( (int) ( $pinned['details']['legacy_id'] ?? 0 ) === $pinned_id, 'Sticky source events should become pinned WP History events.' );
+	verify_import( (int) ( $pinned['details']['legacy_id'] ?? 0 ) === $pinned_id, 'Sticky source events should become pinned TADL History events.' );
 	$last = Store::query( [ 'event' => 'simple_history', 'search' => 'Synthetic final snapshot event' ] )['events'][0] ?? [];
 	verify_import( (int) $last['details']['legacy_id'] === $last_id && $last['actor_id'] === 0, 'Guest attribution and sparse IDs should be preserved through the final batch.' );
 	verify_import( $last['ip_address'] === '', 'The import must omit a recorded legacy IP when the destination mode is off.' );
 	verify_import( Importer::step() === $complete, 'A repeated request after completion should leave the snapshot unchanged.' );
-	verify_import( Store::query( [ 'search' => 'Synthetic pre-import WP History event' ] )['total'] === 1, 'Native events should remain after import.' );
+	verify_import( Store::query( [ 'search' => 'Synthetic pre-import TADL History event' ] )['total'] === 1, 'Native events should remain after import.' );
 
 	$unknown_login = Store::query( [ 'event' => 'simple_history', 'search' => 'synthetic-unknown' ] )['events'][0] ?? [];
 	verify_import( ( $unknown_login['message'] ?? '' ) === str_replace( '{failed_username}', 'synthetic-unknown', $unknown_login_template ), 'The legacy failed-login message should show the attempted username.' );
@@ -312,7 +312,7 @@ try {
 			'details' => wp_json_encode( $old_details ),
 			'ip_address' => '',
 		], [ 'id' => $unknown_login['id'] ], [ '%s', '%s', '%s' ], [ '%d' ] ) === 1,
-		'Unable to simulate a WP History row imported before the detail refresh was available.'
+		'Unable to simulate a TADL History row imported before the detail refresh was available.'
 	);
 	verify_import(
 		$wpdb->update( $destination, [

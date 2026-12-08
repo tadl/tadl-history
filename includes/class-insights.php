@@ -9,7 +9,7 @@ final class Insights {
 
 	public static function screen(): void {
 		if ( ! current_user_can( 'manage_options' ) ) {
-			wp_die( esc_html__( 'You do not have permission to view WP History insights.', 'wp-history' ), '', [ 'response' => 403 ] );
+			wp_die( esc_html__( 'You do not have permission to view TADL History insights.', 'wp-history' ), '', [ 'response' => 403 ] );
 		}
 
 		$requested = $_GET['days'] ?? '';
