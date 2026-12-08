@@ -1,7 +1,7 @@
 === WP History ===
 Requires at least: 6.5
 Requires PHP: 8.0
-Tested up to: 7.1.5
+Tested up to: 7.2
 Stable tag: 0.3.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -17,6 +17,7 @@ For setup and instructions, visit https://wordpress.tools.tadl.org/plugins/wp-hi
 == Changelog ==
 
 = 0.3.0 =
+* Verified compatibility with WordPress 7.2.
 * Added Insights with 7-, 30-, and 90-day views of activity, warning counts, event categories, peak times, and active accounts.
 * Linked daily activity and active accounts to matching events in the full log.
 * Logged newly discovered plugin, theme, and WordPress core updates separately from completed installations.
