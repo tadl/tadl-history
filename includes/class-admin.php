@@ -797,9 +797,9 @@ final class Admin {
 		);
 	}
 
-	public static function actor_label( array $event ): string {
+	public static function actor_label( array $event, bool $resolve = true ): string {
 		$actor_id = (int) $event['actor_id'];
-		$label = Store::resolve_actor_label( $actor_id, $event['actor_label'] );
+		$label = $resolve ? Store::resolve_actor_label( $actor_id, $event['actor_label'] ) : $event['actor_label'];
 		if ( $label !== '' ) {
 			return $label;
 		}

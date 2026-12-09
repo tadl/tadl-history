@@ -278,11 +278,15 @@ final class Store {
 	}
 
 	public static function resolve_actor_label( int $actor_id, string $label ): string {
-		if ( $actor_id > 0 && ( $label === '' || str_contains( $label, self::REDACTED_EMAIL ) ) ) {
+		if ( self::needs_actor_label( $actor_id, $label ) ) {
 			// Earlier releases redacted account labels with the same rule as event text.
 			return self::account_label( $actor_id );
 		}
 		return $label;
+	}
+
+	private static function needs_actor_label( int $actor_id, string $label ): bool {
+		return $actor_id > 0 && ( $label === '' || str_contains( $label, self::REDACTED_EMAIL ) );
 	}
 
 	private static function account_label( int $actor_id ): string {
@@ -391,28 +395,60 @@ final class Store {
 		);
 	}
 
-	public static function recent( int $limit = 7 ): array {
+	public static function dashboard_activity(): array {
 		global $wpdb;
-		$rows = $wpdb->get_results(
-			$wpdb->prepare( 'SELECT * FROM %i ORDER BY occurred_at DESC, id DESC LIMIT %d', self::table(), min( 30, max( 1, $limit ) ) ),
-			ARRAY_A
-		);
-		return self::format_rows( $rows );
-	}
 
-	public static function activity_counts(): array {
-		global $wpdb;
 		$today = current_datetime()->setTime( 0, 0 );
-		$counts = $wpdb->get_row( $wpdb->prepare(
-			'SELECT COUNT(*) AS week_count, COUNT(CASE WHEN occurred_at >= %s THEN 1 END) AS today_count
-			 FROM %i WHERE occurred_at >= %s AND occurred_at < %s',
+		// Limit and order recent events before joining accounts. The counts use the
+		// same date index and stay independent of the timeline's six-event limit.
+		$rows = $wpdb->get_results( $wpdb->prepare(
+			"SELECT recent.occurred_at, recent.event, recent.level, recent.actor_id, recent.actor_label,
+			        recent.message, recent.pinned, actor.display_name, actor.user_login,
+			        counts.today_count, counts.week_count
+			 FROM (
+			     SELECT id, occurred_at, event, level, actor_id, actor_label, message, pinned
+			     FROM %i ORDER BY occurred_at DESC, id DESC LIMIT 6
+			 ) AS recent
+			 LEFT JOIN %i AS actor ON actor.ID = recent.actor_id AND recent.actor_id > 0
+			     AND (recent.actor_label = '' OR recent.actor_label LIKE %s)
+			 CROSS JOIN (
+			     SELECT COUNT(*) AS week_count, COUNT(CASE WHEN occurred_at >= %s THEN 1 END) AS today_count
+			     FROM %i WHERE occurred_at >= %s AND occurred_at < %s
+			 ) AS counts
+			 ORDER BY recent.occurred_at DESC, recent.id DESC",
+			self::table(),
+			$wpdb->users,
+			'%' . $wpdb->esc_like( self::REDACTED_EMAIL ) . '%',
 			gmdate( 'Y-m-d H:i:s', $today->getTimestamp() ),
 			self::table(),
 			gmdate( 'Y-m-d H:i:s', $today->modify( '-6 days' )->getTimestamp() ),
 			gmdate( 'Y-m-d H:i:s', $today->modify( '+1 day' )->getTimestamp() )
 		), ARRAY_A );
 
-		return [ 'today' => (int) ( $counts['today_count'] ?? 0 ), 'week' => (int) ( $counts['week_count'] ?? 0 ) ];
+		$events = [];
+		foreach ( $rows as $row ) {
+			$actor_id = (int) $row['actor_id'];
+			$label = $row['actor_label'];
+			if ( self::needs_actor_label( $actor_id, $label ) ) {
+				$name = $row['display_name'] ?? '';
+				$label = self::identity_text( $name !== '' ? $name : ( $row['user_login'] ?? '' ) );
+			}
+			$events[] = [
+				'occurred_at' => $row['occurred_at'],
+				'event' => $row['event'],
+				'level' => $row['level'],
+				'actor_id' => $actor_id,
+				'actor_label' => $label,
+				'message' => $row['message'],
+				'pinned' => (bool) $row['pinned'],
+			];
+		}
+
+		return [
+			'today' => (int) ( $rows[0]['today_count'] ?? 0 ),
+			'week' => (int) ( $rows[0]['week_count'] ?? 0 ),
+			'events' => $events,
+		];
 	}
 
 	public static function query( array $filters = [], int $page = 1, int $per_page = 30 ): array {

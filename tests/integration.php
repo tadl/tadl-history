@@ -70,6 +70,7 @@ try {
 	$administrator = (int) $administrators[0];
 	wp_set_current_user( $administrator );
 	check( current_user_can( 'manage_options' ), 'The test administrator can manage settings.' );
+	check( Store::dashboard_activity() === [ 'today' => 0, 'week' => 0, 'events' => [] ], 'An empty dashboard has zero counts and no events.' );
 	$settings = [ 'retention_days' => 365, 'ip_mode' => 'off', 'disabled_events' => [] ];
 	check( Store::save_settings( $settings ), 'An administrator can save settings.' );
 	check( ! Store::save_settings( array_merge( $settings, [ 'retention_days' => -1 ] ) ), 'Negative retention is rejected.' );
@@ -180,6 +181,14 @@ try {
 	check( ( $legacy_label['actor_label'] ?? '' ) === '[email omitted]' && Admin::actor_label( $legacy_label ) === $editor_login, 'A redacted historical label resolves to its WordPress account in the display.' );
 	$removed_account = 89999;
 	check( Admin::actor_label( [ 'actor_id' => $removed_account, 'actor_label' => '[email omitted]' ] ) === 'User ' . number_format_i18n( $removed_account ), 'A redacted label for an absent account falls back to its user ID.' );
+	check( Store::record( 'login', 'Synthetic removed dashboard actor', [], $removed_account, '' ), 'A synthetic event can stand in for an older record with a removed user.' );
+	$start_queries = $wpdb->num_queries;
+	$activity = Store::dashboard_activity();
+	check( $wpdb->num_queries - $start_queries === 1, 'The dashboard retrieves counts, recent events, and legacy labels in one query.' );
+	check( count( $activity['events'] ) === 6 && $activity['week'] > 6, 'Dashboard counts cover the full date range independently of the recent event limit.' );
+	$widget_labels = array_column( $activity['events'], 'actor_label', 'message' );
+	check( ( $widget_labels[ $legacy_label['message'] ] ?? null ) === $editor_login, 'The dashboard resolves a redacted historical actor label.' );
+	check( ( $widget_labels['Synthetic removed dashboard actor'] ?? null ) === '', 'The dashboard keeps an empty label for a missing historical account.' );
 
 	$known_login = 'synthetic-history-login';
 	check( is_int( wp_insert_user( [

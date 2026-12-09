@@ -6,18 +6,18 @@ defined( 'ABSPATH' ) || exit;
 
 final class Widget {
 	public static function render( string $log_url ): void {
-		$counts = Store::activity_counts();
-		$days = self::timeline( Store::recent( 6 ) );
+		$activity = Store::dashboard_activity();
+		$days = self::timeline( $activity['events'] );
 		?>
 		<div class="wp-history-widget">
 			<dl class="wp-history-widget-counts">
 				<div>
 					<dt><?php esc_html_e( 'Events today', 'wp-history' ); ?></dt>
-					<dd><?php echo esc_html( number_format_i18n( $counts['today'] ) ); ?></dd>
+					<dd><?php echo esc_html( number_format_i18n( $activity['today'] ) ); ?></dd>
 				</div>
 				<div>
 					<dt><?php esc_html_e( 'Events in the last 7 days', 'wp-history' ); ?></dt>
-					<dd><?php echo esc_html( number_format_i18n( $counts['week'] ) ); ?></dd>
+					<dd><?php echo esc_html( number_format_i18n( $activity['week'] ) ); ?></dd>
 				</div>
 			</dl>
 
@@ -80,7 +80,7 @@ final class Widget {
 	}
 
 	private static function event( array $event, int $timestamp, string $log_url ): void {
-		$actor = Admin::actor_label( $event );
+		$actor = Admin::actor_label( $event, resolve: false );
 		$warning = $event['level'] === 'warning';
 		$icon = $warning ? 'warning' : self::icon( $event['event'] );
 		$absolute = wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), $timestamp );
