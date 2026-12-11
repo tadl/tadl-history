@@ -18,6 +18,7 @@ For setup and instructions, visit https://wordpress.tools.tadl.org/plugins/tadl-
 
 = 0.3.5 =
 * Restore missing cleanup schedules during administrator visits and show the last completed cleanup, pending batches and any scheduling or database failures.
+* Share catalog update checks and verify downloaded ZIPs against the published SHA-256 checksum.
 
 = 0.3.4 =
 * Load dashboard activity counts, recent events, and legacy actor labels in a single database query.
