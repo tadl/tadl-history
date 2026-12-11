@@ -27,6 +27,8 @@ Insights includes retained events, including imported records. Activity without 
 
 Open **TADL History → Settings**.
 
+When retention is enabled, check the last completed cleanup under **Retention in days**. Large backlogs run in batches. An administrator visit restores a missing daily event. If cleanup is overdue or failed, check WordPress Cron and database availability. The next completed cleanup clears the warning.
+
 - **Retention in days** starts at 365. Enter 1–3650 days or 0 for indefinite retention. WordPress Cron removes expired, unpinned events. A pinned event can remain past the configured age.
 - **IP address recording** defaults to **Off**. **Masked** retains the IPv4 /24 or IPv6 /48 network prefix. **Full address** stores the available address. The plugin uses the server-provided remote address, which may be a proxy address, and ignores client-supplied forwarding headers.
 - **Recorded event types** lets you turn individual event messages on or off for future activity. Changes to TADL History settings and pin status are recorded.

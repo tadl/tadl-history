@@ -10,6 +10,7 @@ final class Store {
 	const SETTINGS_OPTION = 'wp_history_settings';
 	const PURGE_HOOK = 'wp_history_purge';
 	const PURGE_CONTINUATION = 'wp_history_continue_purge';
+	private const CLEANUP_STATUS = 'tadl_history_cleanup_status';
 	const IMPORT_EVENT = 'simple_history';
 	private const REDACTED_EMAIL = '[email omitted]';
 
@@ -68,9 +69,25 @@ final class Store {
 			wp_die( esc_html__( 'WordPress could not create the TADL History activity table.', 'wp-history' ) );
 		}
 
-		if ( ! wp_next_scheduled( self::PURGE_HOOK ) ) {
-			wp_schedule_event( time() + HOUR_IN_SECONDS, 'daily', self::PURGE_HOOK );
+		self::ensure_cleanup();
+	}
+
+	public static function ensure_cleanup(): void {
+		if ( wp_next_scheduled( self::PURGE_HOOK ) ) {
+			return;
 		}
+		if ( true !== wp_schedule_event( time() + HOUR_IN_SECONDS, 'daily', self::PURGE_HOOK, [], true ) ) {
+			self::record_cleanup( 'schedule' );
+		}
+	}
+
+	public static function cleanup_status(): array {
+		return (array) get_option( self::CLEANUP_STATUS, [] ) + [ 'completed' => 0, 'result' => '' ];
+	}
+
+	private static function record_cleanup( string $result ): void {
+		$completed = 'complete' === $result ? time() : self::cleanup_status()['completed'];
+		update_option( self::CLEANUP_STATUS, [ 'completed' => $completed, 'result' => $result ], false );
 	}
 
 	public static function deactivate(): void {
@@ -551,7 +568,12 @@ final class Store {
 				$table,
 				$cutoff
 			) );
+			if ( '' !== $wpdb->last_error ) {
+				self::record_cleanup( 'read' );
+				return;
+			}
 			if ( ! $ids ) {
+				self::record_cleanup( 'complete' );
 				return;
 			}
 
@@ -561,14 +583,19 @@ final class Store {
 				$table,
 				$cutoff
 			) );
-			if ( $deleted === false || count( $ids ) < 500 ) {
+			if ( $deleted === false ) {
+				self::record_cleanup( 'delete' );
+				return;
+			}
+			if ( count( $ids ) < 500 ) {
+				self::record_cleanup( 'complete' );
 				return;
 			}
 		}
 
-		if ( ! wp_next_scheduled( self::PURGE_CONTINUATION ) ) {
-			wp_schedule_single_event( time() + 5 * MINUTE_IN_SECONDS, self::PURGE_CONTINUATION );
-		}
+		$queued = wp_next_scheduled( self::PURGE_CONTINUATION ) ||
+			true === wp_schedule_single_event( time() + 5 * MINUTE_IN_SECONDS, self::PURGE_CONTINUATION, [], true );
+		self::record_cleanup( $queued ? 'pending' : 'continuation' );
 	}
 
 	public static function table(): string {

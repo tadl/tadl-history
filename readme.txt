@@ -2,7 +2,7 @@
 Requires at least: 6.5
 Requires PHP: 8.0
 Tested up to: 7.2
-Stable tag: 0.3.4
+Stable tag: 0.3.5
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -15,6 +15,9 @@ TADL History records WordPress activity and displays recent events in a dashboar
 For setup and instructions, visit https://wordpress.tools.tadl.org/plugins/tadl-history.
 
 == Changelog ==
+
+= 0.3.5 =
+* Restore missing cleanup schedules during administrator visits and show the last completed cleanup, pending batches and any scheduling or database failures.
 
 = 0.3.4 =
 * Load dashboard activity counts, recent events, and legacy actor labels in a single database query.

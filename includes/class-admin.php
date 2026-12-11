@@ -17,6 +17,11 @@ final class Admin {
 	private static array $screens = array();
 
 	public static function register(): void {
+		add_action( 'admin_init', static function (): void {
+			if ( ! wp_doing_ajax() && current_user_can( self::CAPABILITY ) ) {
+				Store::ensure_cleanup();
+			}
+		} );
 		add_action( 'admin_menu', array( self::class, 'menu' ) );
 		// WordPress checks admin page access before admin_init on an unregistered page.
 		add_action( 'admin_menu', array( self::class, 'redirect_legacy_page' ) );
@@ -631,6 +636,36 @@ final class Admin {
 		<?php
 	}
 
+	private static function cleanup_status(): void {
+		$status = Store::cleanup_status();
+		$messages = [
+			'schedule' => __( 'WordPress could not schedule daily cleanup. Check WP-Cron.', 'wp-history' ),
+			'read' => __( 'The last cleanup could not read expired events. Check the database.', 'wp-history' ),
+			'delete' => __( 'The last cleanup could not remove expired events. Check the database.', 'wp-history' ),
+			'continuation' => __( 'WordPress could not schedule the next cleanup batch. Check WP-Cron.', 'wp-history' ),
+			'pending' => __( 'Another cleanup batch is pending.', 'wp-history' ),
+		];
+		?>
+		<p class="description">
+			<?php
+			if ( $status['completed'] ) {
+				/* translators: %s is the last successful cleanup in the site time zone. */
+				printf( esc_html__( 'Last completed cleanup on %s.', 'wp-history' ), esc_html( wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), (int) $status['completed'] ) ) );
+			} else {
+				esc_html_e( 'No completed cleanup recorded yet.', 'wp-history' );
+			}
+			if ( isset( $messages[ $status['result'] ] ) ) {
+				echo ' ' . esc_html( $messages[ $status['result'] ] );
+			}
+			$next = wp_next_scheduled( Store::PURGE_HOOK );
+			if ( $next && $next < time() - DAY_IN_SECONDS ) {
+				echo ' ' . esc_html__( 'Daily cleanup is more than a day overdue. Check WP-Cron.', 'wp-history' );
+			}
+			?>
+		</p>
+		<?php
+	}
+
 	private static function settings(): void {
 		$settings = Store::settings();
 		?>
@@ -643,6 +678,9 @@ final class Admin {
 				<input type="number" name="retention_days" min="0" max="3650" step="1" required value="<?php echo esc_attr( (string) $settings['retention_days'] ); ?>" aria-describedby="wp-history-retention-help">
 			</label>
 			<p id="wp-history-retention-help" class="description"><?php esc_html_e( 'Enter 0 to keep events indefinitely. Pinned events are kept until unpinned.', 'wp-history' ); ?></p>
+			<?php if ( $settings['retention_days'] > 0 ) : ?>
+				<?php self::cleanup_status(); ?>
+			<?php endif; ?>
 			<label class="wp-history-field">
 				<span><?php esc_html_e( 'IP address recording', 'wp-history' ); ?></span>
 				<select name="ip_mode" aria-describedby="wp-history-ip-help">

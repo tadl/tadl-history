@@ -241,14 +241,42 @@ try {
 	set_time( $older, $older_than_sixty_days );
 	check( Store::set_pinned( $retain, true ), 'An administrator can protect an expired event with a pin.' );
 
+	wp_clear_scheduled_hook( Store::PURGE_HOOK );
+	$deny_schedule = static fn ( $result, $event ) => Store::PURGE_HOOK === $event->hook ? new WP_Error( 'fixture', 'Synthetic scheduling error' ) : $result;
+	add_filter( 'pre_schedule_event', $deny_schedule, 10, 2 );
+	Store::ensure_cleanup();
+	check( ! wp_next_scheduled( Store::PURGE_HOOK ) && 'schedule' === Store::cleanup_status()['result'], 'Record a rejected cron schedule.' );
+	remove_filter( 'pre_schedule_event', $deny_schedule );
+	Store::ensure_cleanup();
+	check( 'daily' === wp_get_scheduled_event( Store::PURGE_HOOK )->schedule, 'Restore missing daily cleanup.' );
+
 	$settings['retention_days'] = 0;
 	check( Store::save_settings( $settings ), 'Unlimited retention can be saved.' );
 	do_action( Store::PURGE_HOOK );
 	check( [ $retain, $new, $older, $expire ] === matching_ids( [ 'search' => 'Integration retention' ] ), 'Unlimited retention leaves even expired events intact.' );
 	$settings['retention_days'] = 365;
 	check( Store::save_settings( $settings ), 'A 365-day limit can be restored.' );
+	$deny_delete = static fn ( $sql ) => str_starts_with( $sql, 'DELETE FROM ' ) && str_contains( $sql, Store::table() ) ? '' : $sql;
+	add_filter( 'query', $deny_delete );
 	do_action( Store::PURGE_HOOK );
+	remove_filter( 'query', $deny_delete );
+	check( 'delete' === Store::cleanup_status()['result'] && ! Store::cleanup_status()['completed'], 'A failed delete does not mark cleanup complete.' );
+	check( [ $expire ] === matching_ids( [ 'search' => 'Integration retention expires' ] ), 'Failed cleanup preserves the row for retry.' );
+	do_action( Store::PURGE_HOOK );
+	check( 'complete' === Store::cleanup_status()['result'] && Store::cleanup_status()['completed'] > 0, 'Successful retry records completion.' );
 	check( [ $retain, $new, $older ] === matching_ids( [ 'search' => 'Integration retention' ] ), 'Scheduled cleanup keeps pinned events and rows inside the 365-day window.' );
+	$completed = Store::cleanup_status()['completed'];
+	$row = $wpdb->prepare( "(%s, 'history_settings', 'notice', 'Synthetic cleanup backlog', '{}')", $old );
+	$insert = $wpdb->prepare( 'INSERT INTO %i (occurred_at, event, level, message, details) VALUES ', Store::table() );
+	for ( $batch = 0; $batch < 26; ++$batch ) {
+		check( 100 === $wpdb->query( $insert . implode( ',', array_fill( 0, 100, $row ) ) ), 'Seed cleanup backlog.' );
+	}
+	do_action( Store::PURGE_HOOK );
+	check( 'pending' === Store::cleanup_status()['result'] && $completed === Store::cleanup_status()['completed'], 'Do not record completion until the backlog drains.' );
+	check( wp_next_scheduled( Store::PURGE_CONTINUATION ) && 100 === Store::query( [ 'search' => 'Synthetic cleanup backlog' ] )['total'], 'Bound the first cleanup and queue remaining rows.' );
+	do_action( Store::PURGE_CONTINUATION );
+	check( 'complete' === Store::cleanup_status()['result'] && 0 === Store::query( [ 'search' => 'Synthetic cleanup backlog' ] )['total'], 'Continuation drains the remaining rows.' );
+	check( [ $retain ] === matching_ids( [ 'search' => 'Integration retention pinned' ] ), 'Keep pinned events during the backlog.' );
 	check( Store::set_pinned( $retain, false ), 'An administrator can unpin an event.' );
 	do_action( Store::PURGE_HOOK );
 	check( [ $new, $older ] === matching_ids( [ 'search' => 'Integration retention' ] ), 'An expired event is removed after it is unpinned.' );
